@@ -1,15 +1,155 @@
-'use client';
 
-import { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
-import { Plus, Trash2, Power } from 'lucide-react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Calendar } from '@/components/ui/calendar';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Plus, Trash2, Power, CalendarIcon, X, CheckCircle2 } from 'lucide-react';
+import { format } from 'date-fns';
+import { toast } from 'sonner';
+
+interface AutoFillRule {
+  id?: string;
+  name: string;
+  year: number;
+  classIds: string[];
+  morningTime: string;
+  noonTime: string;
+  eveningTime: string;
+  dates: Date[];
+  status: 'active' | 'inactive';
+}
+
+const CLASSES = [
+  { id: 'class_1_1', name: '一年级1班' },
+  { id: 'class_1_2', name: '一年级2班' },
+  { id: 'class_2_1', name: '二年级1班' },
+  { id: 'class_2_2', name: '二年级2班' },
+  { id: 'class_3_1', name: '三年级1班' },
+  { id: 'class_3_2', name: '三年级2班' },
+  { id: 'class_4_1', name: '四年级1班' },
+  { id: 'class_4_2', name: '四年级2班' },
+  { id: 'class_5_1', name: '五年级1班' },
+  { id: 'class_5_2', name: '五年级2班' },
+  { id: 'class_6_1', name: '六年级1班' },
+  { id: 'class_6_2', name: '六年级2班' },
+];
 
 export default function AutoFillPage() {
-  const [rules, setRules] = useState<any[]>([]);
+  const [rules, setRules] = useState<AutoFillRule[]>([]);
+  const [showCreateDialog, setShowCreateDialog] = useState(false);
+  const [newRule, setNewRule] = useState<AutoFillRule>({
+    name: '',
+    year: new Date().getFullYear(),
+    classIds: [],
+    morningTime: '08:00',
+    noonTime: '12:00',
+    eveningTime: '16:30',
+    dates: [],
+    status: 'active',
+  });
+
+  const handleCreateRule = async () => {
+    if (!newRule.name || newRule.classIds.length === 0 || newRule.dates.length === 0) {
+      toast.error('请填写完整的规则信息');
+      return;
+    }
+
+    try {
+      const response = await fetch('/api/auto-fill/rules', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: newRule.name,
+          year: newRule.year,
+          classIds: newRule.classIds,
+          morningTime: newRule.morningTime,
+          noonTime: newRule.noonTime,
+          eveningTime: newRule.eveningTime,
+    
+          status: newRule.status,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (data.success) {
+        toast.success('规则创建成功');
+        setShowCreateDialog(false);
+        setNewRule({
+          name: '',
+          year: new Date().getFullYear(),
+          classIds: [],
+          morningTime: '08:00',
+          noonTime: '12:00',
+          eveningTime: '16:30',
+          dates: [],
+          status: 'active',
+        });
+        // 重新加载规则
+        loadRules();
+      } else {
+        toast.error(data.error || '创建失败');
+      }
+    } catch (error) {
+      console.error('Create rule error:', error);
+      toast.error('创建失败，请稍后重试');
+    }
+  };
+
+  const handleToggleStatus = async (ruleId: string, currentStatus: string) => {
+    try {
+      const response = await fetch(`/api/auto-fill/rules/${ruleId}/status`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          status: currentStatus === 'active' ? 'inactive' : 'active',
+        }),
+      });
+
+      const data = await response.json();
+
+      if (data.success) {
+        toast.success('规则状态已更新');
+        loadRules();
+      } else {
+        toast.error(data.error || '更新失败');
+      }
+    } catch (error) {
+      console.error('Toggle status error:', error);
+      toast.error('更新失败，请稍后重试');
+    }
+  };
+
+  const handleDeleteRule = async (ruleId: string) => {
+    if (!confirm('确定要删除此规则吗？')) {
+      return;
+    }
+
+    try {
+      const response = await fetch(`/api/auto-fill/rules/${ruleId}`, {
+        method: 'DELETE',
+      });
+
+      const data = await response.json();
+
+      if (data.success) {
+        toast.success('规则已删除');
+        loadRules();
+      } else {
+        toast.error(data.error || '删除失败');
+      }
+    } catch (error) {
+      console.error('Delete rule error:', error);
+      toast.error('删除失败，请稍后重试');
+    }
+  };
+
+
 
   return (
     <div className="space-y-6">
@@ -18,21 +158,298 @@ export default function AutoFillPage() {
           <CardTitle>自动填充规则</CardTitle>
         </CardHeader>
         <CardContent>
-          <Button>
-            <Plus className="h-4 w-4 mr-2" />
-            创建新规则
-          </Button>
+          <Dialog open={showCreateDialog} onOpenChange={setShowCreateDialog}>
+            <DialogTrigger asChild>
+              <Button>
+                <Plus className="h-4 w-4 mr-2" />
+                创建新规则
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+              <DialogHeader>
+                <DialogTitle>创建自动填充规则</DialogTitle>
+              </DialogHeader>
+              <div className="space-y-4 py-4">
+                {/* 规则名称 */}
+                <div className="space-y-2">
+                  <Label>规则名称 *</Label>
+                  <Input
+                    value={newRule.name}
+                    onChange={(e) => setNewRule({ ...newRule, name: e.target.value })}
+                    placeholder="例如：2024年春季学期自动填充"
+                  />
+                </div>
+
+                {/* 年份 */}
+                <div className="space-y-2">
+                  <Label>年份 *</Label>
+                  <Input
+                    type="number"
+                    value={newRule.year}
+                    onChange={(e) => setNewRule({ ...newRule, year: parseInt(e.target.value) })}
+                  />
+                </div>
+
+                {/* 选择班级 */}
+                <div className="space-y-2">
+                  <Label>选择班级 *</Label>
+                  <div className="grid grid-cols-2 md:grid-cols-3 gap-2 max-h-40 overflow-y-auto border rounded-md p-3">
+                    {CLASSES.map((cls) => (
+                      <div key={cls.id} className="flex items-center space-x-2">
+                        <Checkbox
+                          id={`class-${cls.id}`}
+                          checked={newRule.classIds.includes(cls.id)}
+                          onCheckedChange={(checked) => {
+                            if (checked) {
+                              setNewRule({
+                                ...newRule,
+                                classIds: [...newRule.classIds, cls.id],
+                              });
+                            } else {
+                              setNewRule({
+                                ...newRule,
+
+                              });
+                            }
+                          }}
+                        />
+                        <Label htmlFor={`class-${cls.id}`} className="text-sm">
+                          {cls.name}
+                        </Label>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="flex gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setNewRule({ ...newRule, classIds: CLASSES.map((c) => c.id) })}
+                    >
+                      全选
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setNewRule({ ...newRule, classIds: [] })}
+                    >
+                      清空
+                    </Button>
+                  </div>
+                </div>
+
+                {/* 填充时段 */}
+                <div className="grid grid-cols-3 gap-4">
+                  <div className="space-y-2">
+                    <Label>晨检时段</Label>
+                    <Input
+                      type="time"
+                      value={newRule.morningTime}
+                      onChange={(e) => setNewRule({ ...newRule, morningTime: e.target.value })}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>午检时段</Label>
+                    <Input
+                      type="time"
+                      value={newRule.noonTime}
+                      onChange={(e) => setNewRule({ ...newRule, noonTime: e.target.value })}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>晚检时段</Label>
+                    <Input
+                      type="time"
+                      value={newRule.eveningTime}
+                      onChange={(e) => setNewRule({ ...newRule, eveningTime: e.target.value })}
+                    />
+                  </div>
+                </div>
+
+                {/* 选择日期 */}
+                <div className="space-y-2">
+                  <Label>选择日期 ({newRule.dates.length} 天已选) *</Label>
+                  <div className="flex gap-2 mb-2">
+                    <Popover>
+                      <PopoverTrigger asChild>
+                        <Button variant="outline" size="sm">
+                          <CalendarIcon className="h-4 w-4 mr-2" />
+                          添加日期
+                        </Button>
+                      </PopoverTrigger>
+                      <PopoverContent className="w-auto p-0" align="start">
+                        <Calendar
+                          mode="multiple"
+                          selected={newRule.dates}
+                          onSelect={(dates) => {
+                            if (dates) {
+                              setNewRule({ ...newRule, dates: dates as Date[] });
+                            }
+                          }}
+                          initialFocus
+                        />
+                      </PopoverContent>
+                    </Popover>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        const year = newRule.year;
+                        const startDate = new Date(year, 0, 1);
+                        const endDate = new Date(year, 11, 31);
+                        const allDates: Date[] = [];
+                        const current = new Date(startDate);
+                        while (current <= endDate) {
+                          const dayOfWeek = current.getDay();
+                          if (dayOfWeek !== 0 && dayOfWeek !== 6) {
+                            allDates.push(new Date(current));
+                          }
+                          current.setDate(current.getDate() + 1);
+                        }
+                        setNewRule({ ...newRule, dates: allDates });
+                      }}
+                    >
+                      选择所有工作日
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        const year = newRule.year;
+                        const month = new Date().getMonth();
+                        const startDate = new Date(year, month, 1);
+                        const endDate = new Date(year, month + 1, 0);
+                        const allDates: Date[] = [];
+                        const current = new Date(startDate);
+                        while (current <= endDate) {
+                          allDates.push(new Date(current));
+                          current.setDate(current.getDate() + 1);
+                        }
+                        setNewRule({ ...newRule, dates: allDates });
+                      }}
+                    >
+                      选择当月
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setNewRule({ ...newRule, dates: [] })}
+                    >
+                      清除选择
+                    </Button>
+                  </div>
+                  {newRule.dates.length > 0 && (
+                    <div className="max-h-40 overflow-y-auto border rounded-md p-2">
+                      <div className="grid grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-1">
+
+                          <div
+                            key={index}
+                            className="text-xs bg-muted rounded px-2 py-1 flex items-center justify-between"
+                          >
+                            <span>{format(date, 'MM-dd')}</span>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setNewRule({
+                                  ...newRule,
+    
+                                });
+                              }}
+                              className="ml-1 hover:text-red-600"
+                            >
+                              <X className="h-3 w-3" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex justify-end gap-2 pt-4 border-t">
+                  <Button variant="outline" onClick={() => setShowCreateDialog(false)}>
+                    取消
+                  </Button>
+                  <Button onClick={handleCreateRule}>保存规则</Button>
+                </div>
+              </div>
+            </DialogContent>
+          </Dialog>
         </CardContent>
       </Card>
 
-      <Card>
-        <CardContent className="p-6">
-          <div className="text-center py-8 text-muted-foreground">
-            <p>暂无自动填充规则</p>
-          </div>
-        </CardContent>
-      </Card>
+      {/* 规则列表 */}
+      {rules.length > 0 && (
+        <Card>
+          <CardContent className="p-6">
+            <div className="space-y-4">
 
+                <div
+                  key={rule.id}
+                  className="border rounded-lg p-4 hover:bg-muted/50 transition-colors"
+                >
+                  <div className="flex items-start justify-between mb-3">
+                    <div>
+                      <h3 className="font-semibold">{rule.name}</h3>
+                      <p className="text-sm text-muted-foreground">
+                        {rule.year}年 · {rule.classIds.length}个班级 · {rule.dates.length}天
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Switch
+                        checked={rule.status === 'active'}
+                        onCheckedChange={() => handleToggleStatus(rule.id!, rule.status)}
+                      />
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => handleDeleteRule(rule.id!)}
+                      >
+                        <Trash2 className="h-4 w-4 text-red-600" />
+                      </Button>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-3 gap-4 text-sm">
+                    <div>
+                      <span className="text-muted-foreground">晨检:</span>
+                      <span className="ml-2">{rule.morningTime}</span>
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground">午检:</span>
+                      <span className="ml-2">{rule.noonTime}</span>
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground">晚检:</span>
+                      <span className="ml-2">{rule.eveningTime}</span>
+                    </div>
+                  </div>
+                  <div className="mt-2 flex items-center gap-2">
+                    <span className={`text-xs px-2 py-1 rounded-full ${
+                      rule.status === 'active' 
+                        ? 'bg-green-100 text-green-800' 
+                        : 'bg-gray-100 text-gray-800'
+                    }`}>
+                      {rule.status === 'active' ? '已启用' : '已停用'}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {rules.length === 0 && (
+        <Card>
+          <CardContent className="p-6">
+            <div className="text-center py-8 text-muted-foreground">
+              <p>暂无自动填充规则</p>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* 填充历史 */}
       <Card>
         <CardHeader>
           <CardTitle>填充历史</CardTitle>
