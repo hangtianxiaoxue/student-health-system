@@ -87,13 +87,7 @@
 - 仅可查看和管理本班级学生的数据
 - 可访问：系统概览、晨午晚检记录、数据查询
 
-## 初始化系统
 
-首次使用前，需要初始化默认用户账号：
-
-```bash
-curl -X POST http://localhost:5000/api/init -H "Content-Type: application/json"
-```
 
 ## 项目结构
 
