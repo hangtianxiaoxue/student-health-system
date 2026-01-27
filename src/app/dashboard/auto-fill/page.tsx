@@ -340,7 +340,7 @@ export default function AutoFillPage() {
                   {newRule.dates.length > 0 && (
                     <div className="max-h-40 overflow-y-auto border rounded-md p-2">
                       <div className="grid grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-1">
-
+                        {newRule.dates.map((date, index) => (
                           <div
                             key={index}
                             className="text-xs bg-muted rounded px-2 py-1 flex items-center justify-between"
@@ -352,7 +352,7 @@ export default function AutoFillPage() {
                                 e.stopPropagation();
                                 setNewRule({
                                   ...newRule,
-    
+                                  dates: newRule.dates.filter((_, i) => i !== index),
                                 });
                               }}
                               className="ml-1 hover:text-red-600"

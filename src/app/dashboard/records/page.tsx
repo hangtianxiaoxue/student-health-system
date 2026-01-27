@@ -10,26 +10,28 @@ import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Textarea } from '@/components/ui/textarea';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { format } from 'date-fns';
 import { CalendarIcon, Search, Download, Edit, Save } from 'lucide-react';
+import { classManager, healthRecordManager, studentManager } from '@/storage/database';
+import { useToast } from '@/components/ui/use-toast';
 
 export default function HealthRecordsPage() {
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
-  const [selectedClass, setSelectedClass] = useState('');
+  const [selectedClass, setSelectedClass] = useState('all');
   const [searchName, setSearchName] = useState('');
-  const [selectedCheckType, setSelectedCheckType] = useState<'morning' | 'noon' | 'evening'>('morning');
   const [loading, setLoading] = useState(false);
-  const [records, setRecords] = useState<any[]>([]);
+  const [records, setRecords] = useState<Record<string, any[]>>({
+    morning: [],
+    noon: [],
+    evening: [],
+  });
   const [editingRecord, setEditingRecord] = useState<any>(null);
   const [showEditDialog, setShowEditDialog] = useState(false);
+  const [activeTab, setActiveTab] = useState<'morning' | 'noon' | 'evening'>('morning');
+  const { toast } = useToast();
 
-  const classes = [
-    { id: 'all', name: '全部班级' },
-    { id: 'class_1_1', name: '一年级1班' },
-    { id: 'class_1_2', name: '一年级2班' },
-    { id: 'class_2_1', name: '二年级1班' },
-    { id: 'class_2_2', name: '二年级2班' },
-  ];
+  const [classes, setClasses] = useState<any[]>([]);
 
   const checkTypes = [
     { value: 'morning', label: '晨检' },
@@ -38,74 +40,51 @@ export default function HealthRecordsPage() {
   ];
 
   useEffect(() => {
+    loadClasses();
     loadRecords();
-  }, [selectedDate, selectedClass, selectedCheckType]);
+  }, [selectedDate, selectedClass, searchName]);
+
+  const loadClasses = async () => {
+    try {
+      const allClasses = await classManager.getClasses();
+      setClasses(allClasses);
+    } catch (error) {
+      console.error('Failed to load classes:', error);
+    }
+  };
 
   const loadRecords = async () => {
     setLoading(true);
     try {
-      // 这里应该调用实际的 API
-      // 暂时使用模拟数据
-      const mockRecords = [
-        {
-          id: '1',
-          studentName: '张小明',
-          classId: 'class_1_1',
-          className: '一年级1班',
-          gender: '男',
-          guardianName: '张父',
-          guardianPhone: '138****1234',
-          address: '天河路123号',
-          headTeacherName: '张老师',
-          headTeacherPhone: '138****5678',
-          healthStatus: 'normal',
-          symptoms: '',
-          disposition: '',
-        },
-        {
-          id: '2',
-          studentName: '李小红',
-          classId: 'class_1_1',
-          className: '一年级1班',
-          gender: '女',
-          guardianName: '李母',
-          guardianPhone: '139****2345',
-          address: '天河路124号',
-          headTeacherName: '张老师',
-          headTeacherPhone: '138****5678',
-          healthStatus: 'abnormal',
-          symptoms: '发烧',
-          disposition: '通知家长',
-        },
-        {
-          id: '3',
-          studentName: '王大力',
-          classId: 'class_1_1',
-          className: '一年级1班',
-          gender: '男',
-          guardianName: '王父',
-          guardianPhone: '137****3456',
-          address: '天河路125号',
-          headTeacherName: '张老师',
-          headTeacherPhone: '138****5678',
-          healthStatus: 'leave',
-          symptoms: '',
-          disposition: '',
-        },
-      ];
+      const dateStr = format(selectedDate, 'yyyy-MM-dd');
+      const allRecords = await healthRecordManager.getRecords();
       
-      // 过滤数据
-      let filteredRecords = mockRecords;
-      if (selectedClass !== 'all') {
-        filteredRecords = mockRecords.filter(r => r.classId === selectedClass);
-      }
-      if (searchName) {
-        filteredRecords = filteredRecords.filter(r => r.studentName.includes(searchName));
-      }
-      
-      setRecords(filteredRecords);
+      // 按检查类型分组
+      const groupedRecords = {
+        morning: [],
+        noon: [],
+        evening: [],
+      };
+
+      // 过滤并分组数据
+      allRecords.forEach((record: any) => {
+        const matchDate = record.checkDate === dateStr;
+        const matchClass = selectedClass === 'all' || record.classId === selectedClass;
+        const matchName = !searchName || record.studentName.includes(searchName);
+
+        if (matchDate && matchClass && matchName) {
+          groupedRecords[record.checkType as keyof typeof groupedRecords].push(record);
+        }
+      });
+
+      setRecords(groupedRecords);
     } catch (error) {
       console.error('Failed to load records:', error);
+      toast({
+        variant: 'destructive',
+        title: '加载失败',
+        description: '请稍后重试',
+      });
     } finally {
       setLoading(false);
     }
@@ -113,11 +92,41 @@ export default function HealthRecordsPage() {
 
   const handleExport = async () => {
     try {
-      // 这里应该调用实际的导出 API
-      console.log('Exporting records...');
-      alert('导出成功！');
+      const dateStr = format(selectedDate, 'yyyy-MM-dd');
+      const exportData: any[] = [];
+
+      // 导出所有时段的记录
+      Object.keys(records).forEach((type) => {
+        records[type as keyof typeof records].forEach((record: any) => {
+          exportData.push({
+            日期: record.checkDate,
+            时段: type === 'morning' ? '晨检' : type === 'noon' ? '午检' : '晚检',
+            班级: record.classId,
+            学生姓名: record.studentName,
+            健康状态: record.healthStatus === 'normal' ? '正常' : record.healthStatus,
+            备注: record.notes || '',
+            记录人: record.recordedBy,
+          });
+        });
+      });
+
+      const XLSX = (await import('xlsx')).default;
+      const worksheet = XLSX.utils.json_to_sheet(exportData);
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, worksheet, '晨午晚检记录');
+      XLSX.writeFile(workbook, `晨午晚检记录_${dateStr}.xlsx`);
+
+      toast({
+        title: '导出成功',
+        description: `已导出 ${exportData.length} 条记录`,
+      });
     } catch (error) {
       console.error('Export failed:', error);
+      toast({
+        variant: 'destructive',
+        title: '导出失败',
+        description: '请稍后重试',
+      });
     }
   };
 
@@ -126,11 +135,38 @@ export default function HealthRecordsPage() {
     setShowEditDialog(true);
   };
 
-  const saveRecord = () => {
-    // 这里应该调用实际的保存 API
-    console.log('Saving record:', editingRecord);
-    setShowEditDialog(false);
-    setEditingRecord(null);
+  const saveRecord = async () => {
+    try {
+      const updatedRecord = await healthRecordManager.updateRecord(
+        editingRecord.id,
+        {
+          healthStatus: editingRecord.healthStatus,
+          notes: editingRecord.notes,
+        }
+      );
+
+      if (updatedRecord) {
+        toast({
+          title: '保存成功',
+        });
+        setShowEditDialog(false);
+        setEditingRecord(null);
+        await loadRecords();
+      } else {
+        toast({
+          variant: 'destructive',
+          title: '保存失败',
+          description: '请稍后重试',
+        });
+      }
+    } catch (error) {
+      console.error('Save failed:', error);
+      toast({
+        variant: 'destructive',
+        title: '保存失败',
+        description: '请稍后重试',
+      });
+    }
   };
 
   const getHealthStatusBadge = (status: string) => {
@@ -147,6 +183,10 @@ export default function HealthRecordsPage() {
         {config.label}
       </span>
     );
+  };
+
+  const getTabCount = (type: 'morning' | 'noon' | 'evening') => {
+    return records[type]?.length || 0;
   };
 
   return (
@@ -186,6 +226,7 @@ export default function HealthRecordsPage() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
+                  <SelectItem value="all">全部班级</SelectItem>
                   {classes.map((cls) => (
                     <SelectItem key={cls.id} value={cls.id}>
                       {cls.name}
@@ -195,25 +236,8 @@ export default function HealthRecordsPage() {
               </Select>
             </div>
 
-            {/* 检查类型 */}
-            <div className="space-y-2">
-              <Label>检查类型</Label>
-              <Select value={selectedCheckType} onValueChange={(v) => setSelectedCheckType(v as any)}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {checkTypes.map((type) => (
-                    <SelectItem key={type.value} value={type.value}>
-                      {type.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
             {/* 学生姓名搜索 */}
-            <div className="space-y-2">
+            <div className="space-y-2 md:col-span-1 lg:col-span-1">
               <Label>学生姓名</Label>
               <div className="flex gap-2">
                 <Input
@@ -226,13 +250,15 @@ export default function HealthRecordsPage() {
                 </Button>
               </div>
             </div>
-          </div>
 
-          <div className="mt-4 flex justify-end">
-            <Button onClick={handleExport}>
-              <Download className="h-4 w-4 mr-2" />
-              导出记录
-            </Button>
+            {/* 导出按钮 */}
+            <div className="space-y-2">
+              <Label>&nbsp;</Label>
+              <Button onClick={handleExport} className="w-full">
+                <Download className="h-4 w-4 mr-2" />
+                导出记录
+              </Button>
+            </div>
           </div>
         </CardContent>
       </Card>
@@ -240,54 +266,72 @@ export default function HealthRecordsPage() {
       {/* 记录列表 */}
       <Card>
         <CardContent className="p-6">
-          {loading ? (
-            <div className="flex justify-center py-8">
-              <p className="text-muted-foreground">加载中...</p>
-            </div>
-          ) : records.length === 0 ? (
-            <div className="text-center py-8">
-              <p className="text-muted-foreground">暂无记录</p>
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead>
-                  <tr className="border-b">
-                    <th className="text-left p-3 font-medium">班级</th>
-                    <th className="text-left p-3 font-medium">姓名</th>
-                    <th className="text-left p-3 font-medium hidden md:table-cell">性别</th>
-                    <th className="text-center p-3 font-medium">健康状况</th>
-                    <th className="text-left p-3 font-medium hidden lg:table-cell">监护人</th>
-                    <th className="text-left p-3 font-medium hidden xl:table-cell">联系电话</th>
-                    <th className="text-center p-3 font-medium">操作</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {records.map((record) => (
-                    <tr key={record.id} className="border-b hover:bg-muted/50">
-                      <td className="p-3">{record.className}</td>
-                      <td className="p-3 font-medium">{record.studentName}</td>
-                      <td className="p-3 hidden md:table-cell">{record.gender}</td>
-                      <td className="p-3 text-center">
-                        {getHealthStatusBadge(record.healthStatus)}
-                      </td>
-                      <td className="p-3 hidden lg:table-cell">{record.guardianName}</td>
-                      <td className="p-3 hidden xl:table-cell">{record.guardianPhone}</td>
-                      <td className="p-3 text-center">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => openEditDialog(record)}
-                        >
-                          <Edit className="h-4 w-4" />
-                        </Button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+          <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as any)} className="w-full">
+            <TabsList className="grid w-full grid-cols-3">
+              {checkTypes.map((type) => (
+                <TabsTrigger key={type.value} value={type.value}>
+                  {type.label} ({getTabCount(type.value as any)})
+                </TabsTrigger>
+              ))}
+            </TabsList>
+
+            {checkTypes.map((type) => (
+              <TabsContent key={type.value} value={type.value}>
+                {loading ? (
+                  <div className="flex justify-center py-8">
+                    <p className="text-muted-foreground">加载中...</p>
+                  </div>
+                ) : records[type.value as keyof typeof records]?.length === 0 ? (
+                  <div className="text-center py-8">
+                    <p className="text-muted-foreground">
+                      暂无{type.label}记录
+                    </p>
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full">
+                      <thead>
+                        <tr className="border-b">
+                          <th className="text-left p-3 font-medium">班级</th>
+                          <th className="text-left p-3 font-medium">姓名</th>
+                          <th className="text-left p-3 font-medium hidden md:table-cell">性别</th>
+                          <th className="text-center p-3 font-medium">健康状况</th>
+                          <th className="text-left p-3 font-medium hidden lg:table-cell">备注</th>
+                          <th className="text-left p-3 font-medium hidden xl:table-cell">记录人</th>
+                          <th className="text-center p-3 font-medium">操作</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {records[type.value as keyof typeof records]?.map((record) => (
+                          <tr key={record.id} className="border-b hover:bg-muted/50">
+                            <td className="p-3">{record.classId}</td>
+                            <td className="p-3 font-medium">{record.studentName}</td>
+                            <td className="p-3 hidden md:table-cell">{record.gender}</td>
+                            <td className="p-3 text-center">
+                              {getHealthStatusBadge(record.healthStatus)}
+                            </td>
+                            <td className="p-3 hidden lg:table-cell max-w-xs truncate">
+                              {record.notes || '-'}
+                            </td>
+                            <td className="p-3 hidden xl:table-cell">{record.recordedBy}</td>
+                            <td className="p-3 text-center">
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => openEditDialog(record)}
+                              >
+                                <Edit className="h-4 w-4" />
+                              </Button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </TabsContent>
+            ))}
+          </Tabs>
         </CardContent>
       </Card>
 
@@ -306,7 +350,26 @@ export default function HealthRecordsPage() {
                 </div>
                 <div>
                   <Label>班级</Label>
-                  <Input value={editingRecord.className} disabled />
+                  <Input value={editingRecord.classId} disabled />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <Label>检查日期</Label>
+                  <Input value={editingRecord.checkDate} disabled />
+                </div>
+                <div>
+                  <Label>检查类型</Label>
+                  <Input 
+                    value={
+                      editingRecord.checkType === 'morning' 
+                        ? '晨检' 
+                        : editingRecord.checkType === 'noon' 
+                        ? '午检' 
+                        : '晚检'
+                    } 
+                    disabled 
+                  />
                 </div>
               </div>
 
@@ -330,30 +393,30 @@ export default function HealthRecordsPage() {
               </div>
 
               {editingRecord.healthStatus === 'abnormal' && (
-                <>
-                  <div>
-                    <Label>症状 *</Label>
-                    <Textarea
-                      value={editingRecord.symptoms}
-                      onChange={(e) =>
-                        setEditingRecord({ ...editingRecord, symptoms: e.target.value })
-                      }
-                      placeholder="请输入症状描述"
-                      required
-                    />
-                  </div>
-                  <div>
-                    <Label>处置措施 *</Label>
-                    <Textarea
-                      value={editingRecord.disposition}
-                      onChange={(e) =>
-                        setEditingRecord({ ...editingRecord, disposition: e.target.value })
-                      }
-                      placeholder="请输入处置措施"
-                      required
-                    />
-                  </div>
-                </>
+                <div>
+                  <Label>症状描述 *</Label>
+                  <Textarea
+                    value={editingRecord.notes || ''}
+                    onChange={(e) =>
+                      setEditingRecord({ ...editingRecord, notes: e.target.value })
+                    }
+                    placeholder="请输入症状描述和处置措施"
+                    required
+                  />
+                </div>
+              )}
+
+              {editingRecord.healthStatus !== 'abnormal' && (
+                <div>
+                  <Label>备注</Label>
+                  <Textarea
+                    value={editingRecord.notes || ''}
+                    onChange={(e) =>
+                      setEditingRecord({ ...editingRecord, notes: e.target.value })
+                    }
+                    placeholder="可选备注信息"
+                  />
+                </div>
               )}
 
               <div className="flex justify-end gap-2 pt-4">

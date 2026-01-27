@@ -34,48 +34,7 @@ export default function ImportPage() {
     }
   };
 
-  const handleImport = async () => {
-    if (!file) {
-      setImportResult({
-        success: false,
-        message: '请先选择文件',
-      });
-      return;
-    }
 
-    setImporting(true);
-    try {
-      const formData = new FormData();
-      formData.append('file', file);
-
-      // 这里应该调用实际的导入 API
-      // const response = await fetch('/api/import/students', {
-      //   method: 'POST',
-      //   body: formData,
-      // });
-
-      // 模拟导入过程
-      await new Promise((resolve) => setTimeout(resolve, 2000));
-
-      setImportResult({
-        success: true,
-        message: '导入成功',
-        count: 42,
-      });
-      setFile(null);
-      if (fileInputRef.current) {
-        fileInputRef.current.value = '';
-      }
-    } catch (error) {
-      console.error('Import failed:', error);
-      setImportResult({
-        success: false,
-        message: '导入失败，请稍后重试',
-      });
-    } finally {
-      setImporting(false);
-    }
-  };
 
   const handleDownloadTemplate = () => {
     // 这里应该下载实际的模板文件
