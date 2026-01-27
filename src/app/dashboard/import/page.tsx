@@ -1,0 +1,235 @@
+'use client';
+
+import { useState, useRef } from 'react';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Upload, Download, FileSpreadsheet, AlertCircle, CheckCircle2, Loader2 } from 'lucide-react';
+
+export default function ImportPage() {
+  const [file, setFile] = useState<File | null>(null);
+  const [importing, setImporting] = useState(false);
+  const [importResult, setImportResult] = useState<{
+    success: boolean;
+    message: string;
+    count?: number;
+  } | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const selectedFile = e.target.files?.[0];
+    if (selectedFile) {
+      // 验证文件类型
+      if (
+        !selectedFile.name.endsWith('.xlsx') &&
+        !selectedFile.name.endsWith('.xls')
+      ) {
+        setImportResult({
+          success: false,
+          message: '请选择 Excel 文件（.xlsx 或 .xls）',
+        });
+        return;
+      }
+      setFile(selectedFile);
+      setImportResult(null);
+    }
+  };
+
+  const handleImport = async () => {
+    if (!file) {
+      setImportResult({
+        success: false,
+        message: '请先选择文件',
+      });
+      return;
+    }
+
+    setImporting(true);
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+
+      // 这里应该调用实际的导入 API
+      // const response = await fetch('/api/import/students', {
+      //   method: 'POST',
+      //   body: formData,
+      // });
+
+      // 模拟导入过程
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+
+      setImportResult({
+        success: true,
+        message: '导入成功',
+        count: 42,
+      });
+      setFile(null);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
+    } catch (error) {
+      console.error('Import failed:', error);
+      setImportResult({
+        success: false,
+        message: '导入失败，请稍后重试',
+      });
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  const handleDownloadTemplate = () => {
+    // 这里应该下载实际的模板文件
+    const link = document.createElement('a');
+    link.href = '/api/template/import';
+    link.download = '学生信息导入模板.xlsx';
+    link.click();
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* 导入说明 */}
+      <Card>
+        <CardHeader>
+          <CardTitle>数据导入</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="p-4 bg-blue-50 border border-blue-200 rounded-md">
+            <h4 className="font-semibold text-blue-900 mb-2">导入说明</h4>
+            <ul className="text-sm text-blue-800 space-y-1">
+              <li>• 支持 Excel 格式（.xlsx 或 .xls）</li>
+              <li>• 请先下载模板，按照模板格式填写数据</li>
+              <li>• 系统会自动根据班级信息进行归类</li>
+              <li>• 如遇错误，请检查文件格式是否正确</li>
+            </ul>
+          </div>
+
+          <Button onClick={handleDownloadTemplate}>
+            <Download className="h-4 w-4 mr-2" />
+            下载导入模板
+          </Button>
+        </CardContent>
+      </Card>
+
+      {/* 文件上传 */}
+      <Card>
+        <CardHeader>
+          <CardTitle>上传文件</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div
+            className={`border-2 border-dashed rounded-lg p-8 text-center transition-colors ${
+              file ? 'border-primary bg-primary/5' : 'border-muted-foreground/25 hover:border-primary/50'
+            }`}
+          >
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".xlsx,.xls"
+              onChange={handleFileSelect}
+              className="hidden"
+              id="file-upload"
+            />
+            <label htmlFor="file-upload" className="cursor-pointer">
+              <FileSpreadsheet className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
+              <p className="text-sm text-muted-foreground mb-2">
+                {file ? file.name : '点击或拖拽文件到此处上传'}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                支持 .xlsx、.xls 格式
+              </p>
+            </label>
+          </div>
+
+          {file && (
+            <div className="flex items-center justify-between p-3 bg-muted rounded-md">
+              <div className="flex items-center gap-2">
+                <FileSpreadsheet className="h-5 w-5 text-primary" />
+                <div>
+                  <p className="text-sm font-medium">{file.name}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {(file.size / 1024).toFixed(2)} KB
+                  </p>
+                </div>
+              </div>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setFile(null);
+                  setImportResult(null);
+                  if (fileInputRef.current) {
+                    fileInputRef.current.value = '';
+                  }
+                }}
+              >
+                取消
+              </Button>
+            </div>
+          )}
+
+          <Button
+            onClick={handleImport}
+            disabled={!file || importing}
+            className="w-full"
+          >
+            {importing ? (
+              <>
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                导入中...
+              </>
+            ) : (
+              <>
+                <Upload className="h-4 w-4 mr-2" />
+                开始导入
+              </>
+            )}
+          </Button>
+
+          {importResult && (
+            <div
+              className={`p-4 rounded-md border ${
+                importResult.success
+                  ? 'bg-green-50 border-green-200'
+                  : 'bg-red-50 border-red-200'
+              }`}
+            >
+              <div className="flex items-start gap-3">
+                {importResult.success ? (
+                  <CheckCircle2 className="h-5 w-5 text-green-600 flex-shrink-0 mt-0.5" />
+                ) : (
+                  <AlertCircle className="h-5 w-5 text-red-600 flex-shrink-0 mt-0.5" />
+                )}
+                <div>
+                  <p
+                    className={`font-medium ${
+                      importResult.success ? 'text-green-900' : 'text-red-900'
+                    }`}
+                  >
+                    {importResult.message}
+                  </p>
+                  {importResult.success && importResult.count && (
+                    <p className="text-sm text-green-700 mt-1">
+                      成功导入 {importResult.count} 条学生记录
+                    </p>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* 导入历史 */}
+      <Card>
+        <CardHeader>
+          <CardTitle>导入历史</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="text-center py-8 text-muted-foreground">
+            <p>暂无导入历史</p>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

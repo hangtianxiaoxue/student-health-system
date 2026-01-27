@@ -1,0 +1,300 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { 
+  Users, 
+  AlertTriangle, 
+  CheckCircle, 
+  Activity, 
+  Building2, 
+  UserCheck,
+  Phone,
+  PhoneCall
+} from 'lucide-react';
+
+export default function OverviewPage() {
+  const [loading, setLoading] = useState(true);
+  const [stats, setStats] = useState({
+    totalStudents: 0,
+    todayAbnormal: 0,
+    completionRate: 0,
+    totalClasses: 0,
+    totalTeachers: 0,
+  });
+  
+  const [teachers, setTeachers] = useState<Array<{
+    id: string;
+    name: string;
+    classId: string;
+    className: string;
+    phone: string;
+    studentCount: number;
+    todayAbnormal: number;
+    completionRate: number;
+  }>>([]);
+
+  useEffect(() => {
+    loadOverviewData();
+  }, []);
+
+  const loadOverviewData = async () => {
+    try {
+      setLoading(true);
+      
+      // 这里应该调用实际的 API
+      // 暂时使用模拟数据
+      setStats({
+        totalStudents: 480,
+        todayAbnormal: 5,
+        completionRate: 98.5,
+        totalClasses: 12,
+        totalTeachers: 12,
+      });
+      
+      setTeachers([
+        {
+          id: '1',
+          name: '张老师',
+          classId: 'class_1_1',
+          className: '一年级1班',
+          phone: '138****1234',
+          studentCount: 40,
+          todayAbnormal: 1,
+          completionRate: 100,
+        },
+        {
+          id: '2',
+          name: '李老师',
+          classId: 'class_1_2',
+          className: '一年级2班',
+          phone: '139****5678',
+          studentCount: 38,
+          todayAbnormal: 0,
+          completionRate: 100,
+        },
+        {
+          id: '3',
+          name: '王老师',
+          classId: 'class_2_1',
+          className: '二年级1班',
+          phone: '137****9012',
+          studentCount: 42,
+          todayAbnormal: 2,
+          completionRate: 95,
+        },
+      ]);
+    } catch (error) {
+      console.error('Failed to load overview data:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <p className="text-muted-foreground">加载中...</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* 统计卡片 */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <StatsCard
+          title="学生总数"
+          value={stats.totalStudents}
+          icon={<Users className="h-5 w-5" />}
+          color="blue"
+        />
+        <StatsCard
+          title="今日异常"
+          value={stats.todayAbnormal}
+          icon={<AlertTriangle className="h-5 w-5" />}
+          color="red"
+        />
+        <StatsCard
+          title="完成率"
+          value={`${stats.completionRate}%`}
+          icon={<CheckCircle className="h-5 w-5" />}
+          color="green"
+        />
+        <StatsCard
+          title="班级总数"
+          value={stats.totalClasses}
+          icon={<Building2 className="h-5 w-5" />}
+          color="purple"
+        />
+      </div>
+
+      {/* 班主任信息卡片 */}
+      <div>
+        <h2 className="text-lg font-semibold mb-4">班主任信息</h2>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {teachers.map((teacher) => (
+            <TeacherCard key={teacher.id} teacher={teacher} />
+          ))}
+        </div>
+      </div>
+
+      {/* 今日检查情况表格 */}
+      <Card>
+        <CardHeader>
+          <CardTitle>今日检查情况</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="overflow-x-auto">
+            <table className="w-full">
+              <thead>
+                <tr className="border-b">
+                  <th className="text-left p-2 font-medium">班级</th>
+                  <th className="text-left p-2 font-medium">班主任</th>
+                  <th className="text-left p-2 font-medium hidden md:table-cell">班主任电话</th>
+                  <th className="text-center p-2 font-medium">学生人数</th>
+                  <th className="text-center p-2 font-medium">晨检异常</th>
+                  <th className="text-center p-2 font-medium">午检异常</th>
+                  <th className="text-center p-2 font-medium hidden lg:table-cell">晚检异常</th>
+                  <th className="text-center p-2 font-medium">完成率</th>
+                  <th className="text-center p-2 font-medium">操作</th>
+                </tr>
+              </thead>
+              <tbody>
+                {teachers.map((teacher) => (
+                  <tr key={teacher.id} className="border-b hover:bg-muted/50">
+                    <td className="p-2">{teacher.className}</td>
+                    <td className="p-2">{teacher.name}</td>
+                    <td className="p-2 hidden md:table-cell">{teacher.phone}</td>
+                    <td className="p-2 text-center">{teacher.studentCount}</td>
+                    <td className="p-2 text-center">
+                      <span className={teacher.todayAbnormal > 0 ? 'text-red-600' : 'text-green-600'}>
+                        {teacher.todayAbnormal}
+                      </span>
+                    </td>
+                    <td className="p-2 text-center">0</td>
+                    <td className="p-2 text-center hidden lg:table-cell">0</td>
+                    <td className="p-2 text-center">{teacher.completionRate}%</td>
+                    <td className="p-2 text-center">
+                      <Button variant="ghost" size="sm">
+                        <PhoneCall className="h-4 w-4" />
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* 系统提醒 */}
+      <Card>
+        <CardHeader>
+          <CardTitle>系统提醒</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="space-y-2">
+            <div className="flex items-start gap-2 p-3 bg-yellow-50 border border-yellow-200 rounded-md">
+              <AlertTriangle className="h-5 w-5 text-yellow-600 flex-shrink-0 mt-0.5" />
+              <div>
+                <p className="text-sm font-medium text-yellow-800">异常记录提醒</p>
+                <p className="text-sm text-yellow-700">今日有 5 条异常记录需要关注</p>
+              </div>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+interface StatsCardProps {
+  title: string;
+  value: string | number;
+  icon: React.ReactNode;
+  color: string;
+}
+
+function StatsCard({ title, value, icon, color }: StatsCardProps) {
+  const colorClasses = {
+    blue: 'bg-blue-50 border-blue-200 text-blue-600',
+    red: 'bg-red-50 border-red-200 text-red-600',
+    green: 'bg-green-50 border-green-200 text-green-600',
+    purple: 'bg-purple-50 border-purple-200 text-purple-600',
+  };
+
+  return (
+    <Card className={`${colorClasses[color as keyof typeof colorClasses]} border`}>
+      <CardContent className="p-6">
+        <div className="flex items-center justify-between">
+          <div>
+            <p className="text-sm font-medium opacity-80">{title}</p>
+            <p className="text-2xl font-bold mt-1">{value}</p>
+          </div>
+          <div className="p-3 rounded-full bg-white/50">{icon}</div>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+interface TeacherCardProps {
+  teacher: {
+    id: string;
+    name: string;
+    className: string;
+    phone: string;
+    studentCount: number;
+    todayAbnormal: number;
+    completionRate: number;
+  };
+}
+
+function TeacherCard({ teacher }: TeacherCardProps) {
+  return (
+    <Card>
+      <CardContent className="p-6">
+        <div className="flex items-start justify-between mb-4">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 bg-primary/10 rounded-full flex items-center justify-center">
+              <UserCheck className="h-5 w-5 text-primary" />
+            </div>
+            <div>
+              <p className="font-semibold">{teacher.name}</p>
+              <p className="text-sm text-muted-foreground">{teacher.className}</p>
+            </div>
+          </div>
+        </div>
+        
+        <div className="space-y-3">
+          <div className="flex items-center justify-between text-sm">
+            <span className="text-muted-foreground">联系电话</span>
+            <div className="flex items-center gap-1">
+              <Phone className="h-4 w-4" />
+              <span>{teacher.phone}</span>
+            </div>
+          </div>
+          
+          <div className="flex items-center justify-between text-sm">
+            <span className="text-muted-foreground">学生人数</span>
+            <span className="font-medium">{teacher.studentCount}</span>
+          </div>
+          
+          <div className="flex items-center justify-between text-sm">
+            <span className="text-muted-foreground">今日异常</span>
+            <span className={`font-medium ${teacher.todayAbnormal > 0 ? 'text-red-600' : 'text-green-600'}`}>
+              {teacher.todayAbnormal}
+            </span>
+          </div>
+          
+          <div className="flex items-center justify-between text-sm">
+            <span className="text-muted-foreground">完成率</span>
+            <span className="font-medium">{teacher.completionRate}%</span>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
