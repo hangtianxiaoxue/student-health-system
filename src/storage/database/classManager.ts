@@ -48,6 +48,12 @@ export class ClassManager {
     return cls || null;
   }
 
+  async getClassByName(name: string): Promise<Class | null> {
+    const db = await getDb();
+    const [cls] = await db.select().from(classes).where(eq(classes.name, name));
+    return cls || null;
+  }
+
   async updateClass(id: string, data: UpdateClass): Promise<Class | null> {
     const db = await getDb();
     const validated = updateClassSchema.parse(data);
