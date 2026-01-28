@@ -11,47 +11,43 @@ export interface SessionUser {
   classId?: string;
 }
 
-const SESSION_COOKIE_NAME = 'session_token';
+const SESSION_COOKIE_NAME = 'session';
 const SESSION_MAX_AGE = 60 * 60 * 24; // 24小时
 
-// 简单的会话存储（生产环境应该使用 Redis 等更可靠的方式）
-const sessionStore = new Map<string, SessionUser>();
-
-export async function createSession(user: SessionUser): Promise<string> {
-  const token = generateToken();
-  sessionStore.set(token, user);
+export async function createSession(user: SessionUser): Promise<void> {
+  const sessionData = JSON.stringify(user);
+  const encodedData = Buffer.from(sessionData).toString('base64');
   
   const cookieStore = await cookies();
-  cookieStore.set(SESSION_COOKIE_NAME, token, {
+  cookieStore.set(SESSION_COOKIE_NAME, encodedData, {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'lax',
     maxAge: SESSION_MAX_AGE,
     path: '/',
   });
-  
-  return token;
 }
 
 export async function getSession(): Promise<SessionUser | null> {
   const cookieStore = await cookies();
-  const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+  const sessionCookie = cookieStore.get(SESSION_COOKIE_NAME)?.value;
   
-  if (!token) {
+  if (!sessionCookie) {
     return null;
   }
   
-  return sessionStore.get(token) || null;
+  try {
+    const decodedData = Buffer.from(sessionCookie, 'base64').toString('utf-8');
+    const user = JSON.parse(decodedData) as SessionUser;
+    return user;
+  } catch (error) {
+    console.error('Failed to parse session:', error);
+    return null;
+  }
 }
 
 export async function clearSession(): Promise<void> {
   const cookieStore = await cookies();
-  const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
-  
-  if (token) {
-    sessionStore.delete(token);
-  }
-  
   cookieStore.delete(SESSION_COOKIE_NAME);
 }
 
@@ -106,10 +102,6 @@ export async function login(
     console.error('Login error:', error);
     return { success: false, error: '登录失败，请稍后重试' };
   }
-}
-
-function generateToken(): string {
-  return Buffer.from(`${Date.now()}-${Math.random()}`).toString('base64');
 }
 
 // 权限检查

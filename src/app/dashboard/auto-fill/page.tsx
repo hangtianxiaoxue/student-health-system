@@ -1,4 +1,6 @@
+'use client';
 
+import { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -52,6 +54,10 @@ export default function AutoFillPage() {
     dates: [],
     status: 'active',
   });
+
+  useEffect(() => {
+    loadRules();
+  }, []);
 
   const handleCreateRule = async () => {
     if (!newRule.name || newRule.classIds.length === 0 || newRule.dates.length === 0) {
@@ -149,7 +155,18 @@ export default function AutoFillPage() {
     }
   };
 
-
+  const loadRules = async () => {
+    try {
+      const response = await fetch('/api/auto-fill/rules');
+      const data = await response.json();
+      if (data.success) {
+        setRules(data.data);
+      }
+    } catch (error) {
+      console.error('Load rules error:', error);
+      toast.error('加载规则失败');
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -383,7 +400,7 @@ export default function AutoFillPage() {
         <Card>
           <CardContent className="p-6">
             <div className="space-y-4">
-
+              {rules.map((rule) => (
                 <div
                   key={rule.id}
                   className="border rounded-lg p-4 hover:bg-muted/50 transition-colors"

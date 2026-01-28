@@ -34,7 +34,54 @@ export default function ImportPage() {
     }
   };
 
+  const handleImport = async () => {
+    if (!file) {
+      setImportResult({
+        success: false,
+        message: '请先选择文件',
+      });
+      return;
+    }
 
+    setImporting(true);
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+
+      const response = await fetch('/api/import/students', {
+        method: 'POST',
+        body: formData,
+      });
+
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        setImportResult({
+          success: false,
+          message: data.error || '导入失败',
+        });
+        return;
+      }
+
+      setImportResult({
+        success: true,
+        message: '导入成功',
+        count: data.importedCount,
+      });
+      setFile(null);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
+    } catch (error) {
+      console.error('Import failed:', error);
+      setImportResult({
+        success: false,
+        message: '导入失败，请稍后重试',
+      });
+    } finally {
+      setImporting(false);
+    }
+  };
 
   const handleDownloadTemplate = () => {
     // 这里应该下载实际的模板文件

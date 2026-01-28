@@ -229,6 +229,15 @@ export class HealthRecordManager {
       completionRate,
     };
   }
+
+  // 别名方法，用于兼容前端调用
+  async getRecords(options?: Parameters<typeof this.getHealthRecords>[0]): Promise<HealthRecord[]> {
+    return this.getHealthRecords(options);
+  }
+
+  async updateRecord(id: string, data: Partial<UpdateHealthRecord>): Promise<HealthRecord | null> {
+    return this.updateHealthRecord(id, data);
+  }
 }
 
 export const healthRecordManager = new HealthRecordManager();

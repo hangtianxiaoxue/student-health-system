@@ -71,7 +71,7 @@ export async function POST(request: NextRequest) {
         headTeacherName: headTeacherName || '',
         headTeacherPhone: headTeacherPhone || '',
       };
-    }).filter(Boolean);
+    }).filter((s): s is Exclude<typeof s, null> => s !== null);
 
     if (studentsToImport.length === 0) {
       return NextResponse.json(

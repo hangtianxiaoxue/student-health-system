@@ -60,7 +60,11 @@ export default function HealthRecordsPage() {
       const allRecords = await healthRecordManager.getRecords();
       
       // 按检查类型分组
-      const groupedRecords = {
+      const groupedRecords: {
+        morning: any[];
+        noon: any[];
+        evening: any[];
+      } = {
         morning: [],
         noon: [],
         evening: [],
@@ -73,7 +77,14 @@ export default function HealthRecordsPage() {
         const matchName = !searchName || record.studentName.includes(searchName);
 
         if (matchDate && matchClass && matchName) {
-          groupedRecords[record.checkType as keyof typeof groupedRecords].push(record);
+          const checkType = record.checkType as 'morning' | 'noon' | 'evening';
+          if (checkType === 'morning') {
+            groupedRecords.morning.push(record);
+          } else if (checkType === 'noon') {
+            groupedRecords.noon.push(record);
+          } else if (checkType === 'evening') {
+            groupedRecords.evening.push(record);
+          }
         }
       });
 
@@ -137,12 +148,21 @@ export default function HealthRecordsPage() {
 
   const saveRecord = async () => {
     try {
+      const updateData: any = {
+        healthStatus: editingRecord.healthStatus,
+      };
+
+      // 根据健康状态设置症状或备注
+      if (editingRecord.healthStatus === 'abnormal') {
+        updateData.symptoms = editingRecord.notes;
+        updateData.disposition = '请就医';
+      } else if (editingRecord.healthStatus === 'leave') {
+        updateData.disposition = '事假';
+      }
+
       const updatedRecord = await healthRecordManager.updateRecord(
         editingRecord.id,
-        {
-          healthStatus: editingRecord.healthStatus,
-          notes: editingRecord.notes,
-        }
+        updateData
       );
 
       if (updatedRecord) {

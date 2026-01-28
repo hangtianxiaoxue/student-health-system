@@ -167,8 +167,11 @@ export const autoExportRules = pgTable(
     exportType: varchar("export_type", { length: 50 }).notNull(), // 'all' | 'students' | 'health_records'
     format: varchar("format", { length: 20 }).notNull(), // 'excel' | 'json'
     frequency: varchar("frequency", { length: 20 }).notNull(), // 'daily' | 'weekly' | 'monthly' | 'custom'
-    exportTime: varchar("export_time", { length: 10 }).notNull(), // HH:mm
+    exportTime: varchar("export_time", { length: 10 }), // HH:mm (可选)
     dateRange: jsonb("date_range"), // 自定义频率时的日期范围
+    year: integer("year").notNull(), // 导出年份
+    classIds: jsonb("class_ids").notNull().default("[]"), // 班级ID数组
+    exportFormat: varchar("export_format", { length: 20 }), // 导出格式 (xlsx/pdf)
     status: varchar("status", { length: 20 }).notNull().default("active"), // 'active' | 'inactive'
     createdBy: varchar("created_by", { length: 36 }),
     createdAt: timestamp("created_at", { withTimezone: true })
@@ -367,6 +370,9 @@ export const insertAutoExportRuleSchema = createCoercedInsertSchema(autoExportRu
   frequency: true,
   exportTime: true,
   dateRange: true,
+  year: true,
+  classIds: true,
+  exportFormat: true,
   status: true,
   createdBy: true,
 });
@@ -379,6 +385,9 @@ export const updateAutoExportRuleSchema = createCoercedInsertSchema(autoExportRu
     frequency: true,
     exportTime: true,
     dateRange: true,
+    year: true,
+    classIds: true,
+    exportFormat: true,
     status: true,
   })
   .partial();

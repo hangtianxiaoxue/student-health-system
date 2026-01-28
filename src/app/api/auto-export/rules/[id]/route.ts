@@ -4,7 +4,7 @@ import { getSession, canAccessAllData } from '@/lib/session';
 
 export async function DELETE(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const user = await getSession();
@@ -16,15 +16,15 @@ export async function DELETE(
       );
     }
 
-    const ruleId = parseInt(params.id);
-    if (isNaN(ruleId)) {
+    const { id: ruleId } = await params;
+    if (!ruleId) {
       return NextResponse.json(
         { success: false, error: '无效的规则 ID' },
         { status: 400 }
       );
     }
 
-    const success = await autoExportRuleManager.deleteRule(ruleId);
+    const success = await autoExportRuleManager.deleteAutoExportRule(ruleId);
 
     if (!success) {
       return NextResponse.json(

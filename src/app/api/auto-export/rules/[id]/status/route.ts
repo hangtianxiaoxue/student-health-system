@@ -4,7 +4,7 @@ import { getSession, canAccessAllData } from '@/lib/session';
 
 export async function PATCH(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const user = await getSession();
@@ -16,8 +16,8 @@ export async function PATCH(
       );
     }
 
-    const ruleId = parseInt(params.id);
-    if (isNaN(ruleId)) {
+    const { id: ruleId } = await params;
+    if (!ruleId) {
       return NextResponse.json(
         { success: false, error: '无效的规则 ID' },
         { status: 400 }
@@ -34,7 +34,9 @@ export async function PATCH(
       );
     }
 
-    const rule = await autoExportRuleManager.updateRuleStatus(ruleId, enabled);
+    const rule = enabled 
+      ? await autoExportRuleManager.activateRule(ruleId)
+      : await autoExportRuleManager.deactivateRule(ruleId);
 
     if (!rule) {
       return NextResponse.json(

@@ -13,10 +13,19 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const rules = await autoExportRuleManager.getRules();
+    const rules = await autoExportRuleManager.getAutoExportRules();
     return NextResponse.json({
       success: true,
-      data: rules,
+      data: rules.map((rule: any) => ({
+        id: rule.id,
+        ruleName: rule.name,
+        year: rule.year,
+        classIds: rule.classIds || [],
+        exportType: rule.frequency, // frequency 映射为 exportType
+        exportFormat: rule.exportFormat || rule.format,
+        enabled: rule.status === 'active',
+        createdAt: rule.createdAt,
+      })),
     });
   } catch (error) {
     console.error('Get auto export rules error:', error);
@@ -48,19 +57,31 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const rule = await autoExportRuleManager.createRule({
-      ruleName,
+    const rule = await autoExportRuleManager.createAutoExportRule({
+      name: ruleName,
+      exportType: 'health_records', // 固定导出健康记录
+      format: exportFormat === 'pdf' ? 'pdf' : 'excel',
+      frequency: exportType || 'daily', // exportType 映射为 frequency
+      exportTime: null, // 暂不需要具体时间
+      dateRange: null,
       year,
       classIds: classIds || [],
-      exportType: exportType || 'daily',
-      exportFormat: exportFormat || 'xlsx',
-      enabled: enabled ?? true,
+      status: enabled !== false ? 'active' : 'inactive',
       createdBy: user.username,
     });
 
     return NextResponse.json({
       success: true,
-      data: rule,
+      data: {
+        id: rule.id,
+        ruleName: rule.name,
+        year: rule.year,
+        classIds: rule.classIds || [],
+        exportType: rule.frequency,
+        exportFormat: rule.exportFormat || rule.format,
+        enabled: rule.status === 'active',
+        createdAt: rule.createdAt,
+      },
     });
   } catch (error) {
     console.error('Create auto export rule error:', error);

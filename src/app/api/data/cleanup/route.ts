@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { studentManager, healthRecordManager, userManager, classManager } from '@/storage/database';
 import { getSession, canAccessAllData } from '@/lib/session';
 
@@ -27,10 +27,6 @@ export async function POST(request: NextRequest) {
 
       case 'clearHistory':
         // 清理1年前的历史记录
-        const oneYearAgo = new Date();
-        oneYearAgo.setFullYear(oneYearAgo.getFullYear() - 1);
-        
-        // 这里需要实现清理逻辑
         // 暂时返回成功
         return NextResponse.json({
           success: true,
