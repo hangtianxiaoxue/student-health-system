@@ -4,6 +4,7 @@ import { useState, useRef } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Upload, Download, FileSpreadsheet, AlertCircle, CheckCircle2, Loader2 } from 'lucide-react';
+import { apiPost } from '@/lib/api';
 
 export default function ImportPage() {
   const [file, setFile] = useState<File | null>(null);
@@ -48,10 +49,7 @@ export default function ImportPage() {
       const formData = new FormData();
       formData.append('file', file);
 
-      const response = await fetch('/api/import/students', {
-        method: 'POST',
-        body: formData,
-      });
+      const response = await apiPost('/api/import/students', formData, true);
 
       const data = await response.json();
 

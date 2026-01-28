@@ -17,6 +17,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Plus, Trash2, Power, Download } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { useToast } from '@/components/ui/use-toast';
+import { apiGet, apiPost, apiDelete, apiPatch } from '@/lib/api';
 
 interface AutoExportRule {
   id: number;
@@ -56,7 +57,7 @@ export default function AutoExportPage() {
 
   const loadRules = async () => {
     try {
-      const response = await fetch('/api/auto-export/rules');
+      const response = await apiGet('/api/auto-export/rules');
       const data = await response.json();
       if (data.success) {
         setRules(data.data);
@@ -68,7 +69,7 @@ export default function AutoExportPage() {
 
   const loadClasses = async () => {
     try {
-      const response = await fetch('/api/classes');
+      const response = await apiGet('/api/classes');
       const result = await response.json();
       if (result.success) {
         setClasses(result.data.map((c: any) => c.name));
@@ -89,11 +90,7 @@ export default function AutoExportPage() {
 
     setIsLoading(true);
     try {
-      const response = await fetch('/api/auto-export/rules', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formData),
-      });
+      const response = await apiPost('/api/auto-export/rules', formData);
 
       const data = await response.json();
       if (!response.ok || !data.success) {
@@ -135,9 +132,7 @@ export default function AutoExportPage() {
     }
 
     try {
-      const response = await fetch(`/api/auto-export/rules/${id}`, {
-        method: 'DELETE',
-      });
+      const response = await apiDelete(`/api/auto-export/rules/${id}`);
 
       const data = await response.json();
       if (!response.ok || !data.success) {
@@ -165,11 +160,7 @@ export default function AutoExportPage() {
 
   const handleToggleStatus = async (id: number, enabled: boolean) => {
     try {
-      const response = await fetch(`/api/auto-export/rules/${id}/status`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ enabled: !enabled }),
-      });
+      const response = await apiPatch(`/api/auto-export/rules/${id}/status`, { enabled: !enabled });
 
       const data = await response.json();
       if (!response.ok || !data.success) {

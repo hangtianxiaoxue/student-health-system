@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Download, Upload, Database, BarChart3, Trash2, Users, Settings, HardDrive } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
+import { apiGet, apiPost, apiDelete } from '@/lib/api';
 
 export default function DataManagePage() {
   const [stats, setStats] = useState({
@@ -23,8 +24,8 @@ export default function DataManagePage() {
   const loadStats = async () => {
     try {
       const [studentsRes, recordsRes] = await Promise.all([
-        fetch('/api/students'),
-        fetch('/api/health-records'),
+        apiGet('/api/students'),
+        apiGet('/api/health-records'),
       ]);
 
       const studentsData = await studentsRes.json();
@@ -45,8 +46,8 @@ export default function DataManagePage() {
     setIsLoading(true);
     try {
       const [studentsRes, recordsRes] = await Promise.all([
-        fetch('/api/students'),
-        fetch('/api/health-records'),
+        apiGet('/api/students'),
+        apiGet('/api/health-records'),
       ]);
 
       const studentsData = await studentsRes.json();
@@ -97,11 +98,7 @@ export default function DataManagePage() {
 
     setIsLoading(true);
     try {
-      const response = await fetch('/api/data/cleanup', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'clearAll' }),
-      });
+      const response = await apiPost('/api/data/cleanup', { action: 'clearAll' });
 
       const data = await response.json();
 
@@ -137,11 +134,7 @@ export default function DataManagePage() {
 
     setIsLoading(true);
     try {
-      const response = await fetch('/api/data/cleanup', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'clearHistory' }),
-      });
+      const response = await apiPost('/api/data/cleanup', { action: 'clearHistory' });
 
       const data = await response.json();
 

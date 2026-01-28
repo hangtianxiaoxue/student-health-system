@@ -14,6 +14,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { format } from 'date-fns';
 import { CalendarIcon, Search, Download, Edit, Save } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
+import { apiGet, apiPut } from '@/lib/api';
 
 export default function HealthRecordsPage() {
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
@@ -45,7 +46,7 @@ export default function HealthRecordsPage() {
 
   const loadClasses = async () => {
     try {
-      const response = await fetch('/api/classes');
+      const response = await apiGet('/api/classes');
       const result = await response.json();
       if (result.success) {
         setClasses(result.data);
@@ -65,7 +66,7 @@ export default function HealthRecordsPage() {
         ...(searchName && { studentName: searchName }),
       });
 
-      const response = await fetch(`/api/health-records?${params}`);
+      const response = await apiGet(`/api/health-records?${params}`);
       const result = await response.json();
 
       if (result.success) {
@@ -167,13 +168,10 @@ export default function HealthRecordsPage() {
         updateData.disposition = '事假';
       }
 
-      const response = await fetch(`/api/health-records/${editingRecord.id}`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(updateData),
-      });
+      const response = await apiPut(
+        `/api/health-records/${editingRecord.id}`,
+        updateData
+      );
 
       const result = await response.json();
 
