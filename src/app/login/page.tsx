@@ -48,6 +48,7 @@ export default function LoginPage() {
       const response = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        credentials: 'include', // 确保发送和接收 cookie
         body: JSON.stringify({
           username,
           password,
@@ -63,6 +64,7 @@ export default function LoginPage() {
         return;
       }
 
+      console.log('Login success, user:', data.user);
       setUser(data.user);
       router.push('/dashboard');
     } catch (err) {

@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Upload, Download, FileSpreadsheet, AlertCircle, CheckCircle2, Loader2 } from 'lucide-react';
-import { apiPost } from '@/lib/api';
+import { apiPost, apiGet } from '@/lib/api';
 import { useAppStore } from '@/store/app';
 
 export default function ImportPage() {
@@ -99,9 +99,7 @@ export default function ImportPage() {
 
   const handleDownloadTemplate = async () => {
     try {
-      const response = await fetch('/api/template/import', {
-        credentials: 'include',
-      });
+      const response = await apiGet('/api/template/import');
 
       if (!response.ok) {
         let errorMessage = '下载模板失败';

@@ -78,11 +78,12 @@ export async function POST(request: NextRequest) {
     
     const response = NextResponse.json({ success: true, user: sessionUser });
     response.cookies.set(SESSION_COOKIE_NAME, encodedData, {
-      httpOnly: true,
+      httpOnly: false, // 临时设为 false，用于调试
       secure: false, // 开发环境需要设为 false
-      sameSite: 'lax',
+      sameSite: 'lax', // 或者 'none'，如果需要跨站点
       maxAge: SESSION_MAX_AGE,
       path: '/',
+      domain: undefined, // 让浏览器自动设置
     });
     
     return response;

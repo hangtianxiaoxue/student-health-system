@@ -4,10 +4,15 @@ import { getSession } from '@/lib/session';
 
 export async function GET(request: NextRequest) {
   try {
+    // 调试信息
+    console.log('Template download - Request cookies:', request.cookies.get('session'));
+    console.log('Template download - Request headers:', Object.fromEntries(request.headers.entries()));
+    
     // 检查权限：只有已登录用户才能下载模板
     const user = await getSession(request);
     
     if (!user) {
+      console.error('Template download: No session found');
       return NextResponse.json(
         { success: false, error: '请先登录' },
         { status: 401 }
