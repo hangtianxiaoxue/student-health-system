@@ -1,12 +1,16 @@
 'use client';
 
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Upload, Download, FileSpreadsheet, AlertCircle, CheckCircle2, Loader2 } from 'lucide-react';
 import { apiPost } from '@/lib/api';
+import { useAppStore } from '@/store/app';
 
 export default function ImportPage() {
+  const router = useRouter();
+  const user = useAppStore((state) => state.user);
   const [file, setFile] = useState<File | null>(null);
   const [importing, setImporting] = useState(false);
   const [importResult, setImportResult] = useState<{
@@ -15,6 +19,18 @@ export default function ImportPage() {
     count?: number;
   } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // 检查用户是否已登录
+  useEffect(() => {
+    if (!user) {
+      router.replace('/login');
+    }
+  }, [user, router]);
+
+  // 如果用户未登录，不渲染内容
+  if (!user) {
+    return null;
+  }
 
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const selectedFile = e.target.files?.[0];
@@ -88,7 +104,15 @@ export default function ImportPage() {
       });
 
       if (!response.ok) {
-        throw new Error('下载模板失败');
+        let errorMessage = '下载模板失败';
+        try {
+          const errorData = await response.json();
+          errorMessage = errorData.error || errorMessage;
+        } catch (e) {
+          // 如果无法解析错误信息，使用默认消息
+          errorMessage = `下载模板失败 (${response.status})`;
+        }
+        throw new Error(errorMessage);
       }
 
       const blob = await response.blob();
@@ -102,7 +126,7 @@ export default function ImportPage() {
       console.error('Download template error:', error);
       setImportResult({
         success: false,
-        message: '下载模板失败，请稍后重试',
+        message: (error as Error).message || '下载模板失败，请稍后重试',
       });
     }
   };
