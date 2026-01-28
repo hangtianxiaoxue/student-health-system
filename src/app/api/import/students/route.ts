@@ -1,18 +1,21 @@
 import { NextRequest, NextResponse } from 'next/server';
 import * as XLSX from 'xlsx';
 import { studentManager, classManager } from '@/storage/database';
-import { getSession, canAccessAllData } from '@/lib/session';
+import { getSession, canAccessAllData, canAccessClass } from '@/lib/session';
 
 export async function POST(request: NextRequest) {
   try {
     const user = await getSession();
     
-    if (!user || !canAccessAllData(user)) {
+    if (!user) {
       return NextResponse.json(
-        { success: false, error: '权限不足' },
-        { status: 403 }
+        { success: false, error: '请先登录' },
+        { status: 401 }
       );
     }
+
+    // 校医可以导入所有数据，班主任只能导入自己班级的数据
+    const isDoctor = user.role === 'doctor';
 
     const formData = await request.formData();
     const file = formData.get('file') as File;
@@ -104,6 +107,11 @@ export async function POST(request: NextRequest) {
       }
       if (student.guardianPhone1 && !/^\d{11}$/.test(student.guardianPhone1)) {
         errors.push(`第 ${rowNum} 行：监护人电话格式错误，应为11位数字`);
+      }
+
+      // 班主任权限检查：只能导入自己班级的学生
+      if (!isDoctor && user.classId && student.classId !== user.classId) {
+        errors.push(`第 ${rowNum} 行：班级 "${student.classId}" 不在您的管理范围内（您管理的班级：${user.classId}）`);
       }
     });
 

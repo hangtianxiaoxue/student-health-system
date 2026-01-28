@@ -1,8 +1,19 @@
 import { NextResponse } from 'next/server';
 import * as XLSX from 'xlsx';
+import { getSession } from '@/lib/session';
 
 export async function GET() {
   try {
+    // 检查权限：只有已登录用户才能下载模板
+    const user = await getSession();
+    
+    if (!user) {
+      return NextResponse.json(
+        { success: false, error: '请先登录' },
+        { status: 401 }
+      );
+    }
+
     // 创建模板数据
     const templateData = [
       [
@@ -69,18 +80,19 @@ export async function GET() {
     XLSX.utils.book_append_sheet(workbook, worksheet, '学生信息');
 
     // 生成 buffer
-    const excelBuffer = XLSX.write(workbook, {
+    const buffer = XLSX.write(workbook, {
       bookType: 'xlsx',
       type: 'buffer',
-    });
+    }) as Buffer;
 
     // 返回文件
-    return new NextResponse(excelBuffer, {
-      headers: {
-        'Content-Type':
-          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        'Content-Disposition': 'attachment; filename="学生信息导入模板.xlsx"',
-      },
+    return new NextResponse(buffer, {
+      status: 200,
+      headers: new Headers({
+        'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'Content-Disposition': 'attachment; filename="%E5%AD%A6%E7%94%9F%E4%BF%A1%E6%81%AF%E5%AF%BC%E5%85%A5%E6%A8%A1%E6%9D%BF.xlsx"',
+        'Content-Length': buffer.length.toString(),
+      }),
     });
   } catch (error) {
     console.error('Download template error:', error);

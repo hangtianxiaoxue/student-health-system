@@ -81,12 +81,30 @@ export default function ImportPage() {
     }
   };
 
-  const handleDownloadTemplate = () => {
-    // 这里应该下载实际的模板文件
-    const link = document.createElement('a');
-    link.href = '/api/template/import';
-    link.download = '学生信息导入模板.xlsx';
-    link.click();
+  const handleDownloadTemplate = async () => {
+    try {
+      const response = await fetch('/api/template/import', {
+        credentials: 'include',
+      });
+
+      if (!response.ok) {
+        throw new Error('下载模板失败');
+      }
+
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = '学生信息导入模板.xlsx';
+      link.click();
+      window.URL.revokeObjectURL(url);
+    } catch (error) {
+      console.error('Download template error:', error);
+      setImportResult({
+        success: false,
+        message: '下载模板失败，请稍后重试',
+      });
+    }
   };
 
   return (
