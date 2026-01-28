@@ -7,7 +7,7 @@ import { v4 as uuidv4 } from 'uuid';
 
 export async function POST(request: NextRequest) {
   try {
-    const user = await getSession();
+    const user = await getSession(request);
     
     if (!user) {
       return NextResponse.json(

@@ -2,10 +2,10 @@ import { NextResponse } from 'next/server';
 import * as XLSX from 'xlsx';
 import { getSession } from '@/lib/session';
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
     // 检查权限：只有已登录用户才能下载模板
-    const user = await getSession();
+    const user = await getSession(request);
     
     if (!user) {
       return NextResponse.json(

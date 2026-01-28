@@ -1,6 +1,7 @@
 import { cookies } from 'next/headers';
 import { verifyPassword } from './auth';
 import { userManager } from '@/storage/database';
+import { NextRequest } from 'next/server';
 
 export interface SessionUser {
   id: string;
@@ -28,9 +29,17 @@ export async function createSession(user: SessionUser): Promise<void> {
   });
 }
 
-export async function getSession(): Promise<SessionUser | null> {
-  const cookieStore = await cookies();
-  const sessionCookie = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+export async function getSession(request?: NextRequest): Promise<SessionUser | null> {
+  let sessionCookie: string | undefined;
+  
+  if (request) {
+    // 从 request.cookies 获取（用于 API 路由）
+    sessionCookie = request.cookies.get(SESSION_COOKIE_NAME)?.value;
+  } else {
+    // 从 cookies() 函数获取（用于服务器组件）
+    const cookieStore = await cookies();
+    sessionCookie = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+  }
   
   if (!sessionCookie) {
     return null;
@@ -39,6 +48,7 @@ export async function getSession(): Promise<SessionUser | null> {
   try {
     const decodedData = Buffer.from(sessionCookie, 'base64').toString('utf-8');
     const user = JSON.parse(decodedData) as SessionUser;
+    console.log('getSession - User:', user.username, user.role);
     return user;
   } catch (error) {
     console.error('Failed to parse session:', error);
