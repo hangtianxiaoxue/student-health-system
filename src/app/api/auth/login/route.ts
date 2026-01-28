@@ -1,5 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { login } from '@/lib/session';
+import { userManager } from '@/storage/database';
+import { verifyPassword } from '@/lib/auth';
+
+const SESSION_COOKIE_NAME = 'session';
+const SESSION_MAX_AGE = 60 * 60 * 24; // 24小时
 
 export async function POST(request: NextRequest) {
   try {
@@ -13,16 +18,74 @@ export async function POST(request: NextRequest) {
       );
     }
     
-    const result = await login(username, password, role, classId);
+    // 手动验证用户
+    const user = await userManager.getUserByUsername(username);
     
-    if (!result.success) {
+    if (!user) {
       return NextResponse.json(
-        { success: false, error: result.error },
+        { success: false, error: '用户名或密码错误' },
         { status: 401 }
       );
     }
     
-    return NextResponse.json({ success: true, user: result.user });
+    if (!user.isActive) {
+      return NextResponse.json(
+        { success: false, error: '账号已被禁用' },
+        { status: 401 }
+      );
+    }
+    
+    // 检查角色是否匹配
+    if (user.role !== role) {
+      return NextResponse.json(
+        { success: false, error: '角色不匹配' },
+        { status: 401 }
+      );
+    }
+    
+    // 对于班主任，验证班级
+    if (role === 'teacher' && user.classId) {
+      if (classId && user.classId !== classId) {
+        return NextResponse.json(
+          { success: false, error: '班级不匹配' },
+          { status: 401 }
+        );
+      }
+    }
+    
+    const isValidPassword = await verifyPassword(password, user.password);
+    
+    if (!isValidPassword) {
+      return NextResponse.json(
+        { success: false, error: '用户名或密码错误' },
+        { status: 401 }
+      );
+    }
+    
+    // 创建 session 用户对象
+    const sessionUser = {
+      id: user.id,
+      username: user.username,
+      role: user.role as 'doctor' | 'teacher',
+      name: user.name,
+      phone: user.phone || undefined,
+      classId: user.classId || undefined,
+    };
+    
+    // 创建 session cookie
+    const sessionData = JSON.stringify(sessionUser);
+    const encodedData = Buffer.from(sessionData).toString('base64');
+    
+    const response = NextResponse.json({ success: true, user: sessionUser });
+    response.cookies.set(SESSION_COOKIE_NAME, encodedData, {
+      httpOnly: true,
+      secure: false, // 开发环境需要设为 false
+      sameSite: 'lax',
+      maxAge: SESSION_MAX_AGE,
+      path: '/',
+    });
+    
+    return response;
   } catch (error) {
     console.error('Login API error:', error);
     return NextResponse.json(

@@ -21,7 +21,7 @@ export async function createSession(user: SessionUser): Promise<void> {
   const cookieStore = await cookies();
   cookieStore.set(SESSION_COOKIE_NAME, encodedData, {
     httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
+    secure: false, // 开发环境需要设为 false
     sameSite: 'lax',
     maxAge: SESSION_MAX_AGE,
     path: '/',
