@@ -40,32 +40,41 @@ export async function POST(request: NextRequest) {
 
     // 批量导入学生数据
     const studentsToImport = jsonData.map((row: any, index: number) => {
-      // 跳过表头（如果存在）
-      if (index === 0 && typeof row[Object.keys(row)[0]] === 'string') {
+      // 跳过表头（第一行是"班级"、"姓名"等）
+      if (index === 0 && typeof row[0] === 'string') {
         return null;
       }
 
-      // 提取数据（根据实际 Excel 格式）
-      const className = row['班级'] || row[0] || '';
-      const name = row['姓名'] || row[1] || '';
-      const gender = row['性别'] || row[2] || '男';
-      const guardianName = row['监护人姓名'] || row[3] || '';
-      const guardianPhone1 = row['监护人电话1'] || row[4] || '';
-      const guardianPhone2 = row['监护人电话2'] || row[5] || '';
-      const address = row['家庭住址'] || row[6] || '';
-      const headTeacherName = row['班主任'] || row[7] || '';
-      const headTeacherPhone = row['班主任电话'] || row[8] || '';
+      // 提取数据（根据用户提供的 Excel 格式）
+      // 格式：班级, 姓名, 性别, 身份证号, 出生日期, 入学年份, 监护人姓名, 监护人电话, 家庭住址, 班主任, 班主任电话
+      const className = row[0] || '';
+      const name = row[1] || '';
+      const gender = row[2] || '男';
+      // row[3] 是身份证号（暂不使用）
+      // row[4] 是出生日期（暂不使用）
+      // row[5] 是入学年份（暂不使用）
+      const guardianName = row[6] || '';
+      const guardianPhones = String(row[7] || '');
+      const address = row[8] || '';
+      const headTeacherName = row[9] || '';
+      const headTeacherPhone = row[10] || '';
 
       if (!name || !className) {
         return null;
       }
 
+      // 解析监护人电话（可能有多个，用逗号分隔）
+      const phones = guardianPhones
+        .split(/[,，]/)
+        .map((p: string) => p.trim())
+        .filter((p: string) => p);
+
       return {
         name,
         gender: gender || '男',
         guardianName: guardianName || name + '的家长',
-        guardianPhone1: guardianPhone1 || '',
-        guardianPhone2: guardianPhone2 || null,
+        guardianPhone1: phones[0] || '',
+        guardianPhone2: phones[1] || null,
         address: address || '',
         classId: className, // 使用班级名称作为 classId
         headTeacherName: headTeacherName || '',
@@ -76,6 +85,31 @@ export async function POST(request: NextRequest) {
     if (studentsToImport.length === 0) {
       return NextResponse.json(
         { success: false, error: '没有有效的学生数据' },
+        { status: 400 }
+      );
+    }
+
+    // 校验数据格式
+    const errors: string[] = [];
+    studentsToImport.forEach((student, idx) => {
+      const rowNum = idx + 2; // Excel 行号（从第2行开始）
+      if (!student.name) {
+        errors.push(`第 ${rowNum} 行：缺少姓名`);
+      }
+      if (!student.gender || (student.gender !== '男' && student.gender !== '女')) {
+        errors.push(`第 ${rowNum} 行：性别必须是"男"或"女"`);
+      }
+      if (!student.classId) {
+        errors.push(`第 ${rowNum} 行：缺少班级信息`);
+      }
+      if (student.guardianPhone1 && !/^\d{11}$/.test(student.guardianPhone1)) {
+        errors.push(`第 ${rowNum} 行：监护人电话格式错误，应为11位数字`);
+      }
+    });
+
+    if (errors.length > 0) {
+      return NextResponse.json(
+        { success: false, error: '数据格式错误', details: errors },
         { status: 400 }
       );
     }

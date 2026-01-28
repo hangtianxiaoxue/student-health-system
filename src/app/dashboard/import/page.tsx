@@ -103,7 +103,8 @@ export default function ImportPage() {
               <li>• 支持 Excel 格式（.xlsx 或 .xls）</li>
               <li>• 请先下载模板，按照模板格式填写数据</li>
               <li>• 系统会自动根据班级信息进行归类</li>
-              <li>• 如遇错误，请检查文件格式是否正确</li>
+              <li>• 必填列：班级、姓名、性别、监护人电话</li>
+              <li>• 班级名称应与系统中已有的班级一致</li>
             </ul>
           </div>
 
