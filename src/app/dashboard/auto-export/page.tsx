@@ -15,7 +15,6 @@ import {
 } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Plus, Trash2, Power, Download } from 'lucide-react';
-import { classManager } from '@/storage/database';
 import * as XLSX from 'xlsx';
 import { useToast } from '@/components/ui/use-toast';
 
@@ -69,8 +68,11 @@ export default function AutoExportPage() {
 
   const loadClasses = async () => {
     try {
-      const allClasses = await classManager.getClasses();
-      setClasses(allClasses.map(c => c.name));
+      const response = await fetch('/api/classes');
+      const result = await response.json();
+      if (result.success) {
+        setClasses(result.data.map((c: any) => c.name));
+      }
     } catch (error) {
       console.error('Failed to load classes:', error);
     }

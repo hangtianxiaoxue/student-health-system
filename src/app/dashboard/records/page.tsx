@@ -13,7 +13,6 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { format } from 'date-fns';
 import { CalendarIcon, Search, Download, Edit, Save } from 'lucide-react';
-import { classManager, healthRecordManager, studentManager } from '@/storage/database';
 import { useToast } from '@/components/ui/use-toast';
 
 export default function HealthRecordsPage() {
@@ -46,8 +45,11 @@ export default function HealthRecordsPage() {
 
   const loadClasses = async () => {
     try {
-      const allClasses = await classManager.getClasses();
-      setClasses(allClasses);
+      const response = await fetch('/api/classes');
+      const result = await response.json();
+      if (result.success) {
+        setClasses(result.data);
+      }
     } catch (error) {
       console.error('Failed to load classes:', error);
     }
@@ -57,26 +59,31 @@ export default function HealthRecordsPage() {
     setLoading(true);
     try {
       const dateStr = format(selectedDate, 'yyyy-MM-dd');
-      const allRecords = await healthRecordManager.getRecords();
-      
-      // 按检查类型分组
-      const groupedRecords: {
-        morning: any[];
-        noon: any[];
-        evening: any[];
-      } = {
-        morning: [],
-        noon: [],
-        evening: [],
-      };
+      const params = new URLSearchParams({
+        date: dateStr,
+        ...(selectedClass !== 'all' && { classId: selectedClass }),
+        ...(searchName && { studentName: searchName }),
+      });
 
-      // 过滤并分组数据
-      allRecords.forEach((record: any) => {
-        const matchDate = record.checkDate === dateStr;
-        const matchClass = selectedClass === 'all' || record.classId === selectedClass;
-        const matchName = !searchName || record.studentName.includes(searchName);
+      const response = await fetch(`/api/health-records?${params}`);
+      const result = await response.json();
 
-        if (matchDate && matchClass && matchName) {
+      if (result.success) {
+        const allRecords = result.data;
+
+        // 按检查类型分组
+        const groupedRecords: {
+          morning: any[];
+          noon: any[];
+          evening: any[];
+        } = {
+          morning: [],
+          noon: [],
+          evening: [],
+        };
+
+        // 过滤并分组数据
+        allRecords.forEach((record: any) => {
           const checkType = record.checkType as 'morning' | 'noon' | 'evening';
           if (checkType === 'morning') {
             groupedRecords.morning.push(record);
@@ -85,10 +92,10 @@ export default function HealthRecordsPage() {
           } else if (checkType === 'evening') {
             groupedRecords.evening.push(record);
           }
-        }
-      });
+        });
 
-      setRecords(groupedRecords);
+        setRecords(groupedRecords);
+      }
     } catch (error) {
       console.error('Failed to load records:', error);
       toast({
@@ -160,12 +167,17 @@ export default function HealthRecordsPage() {
         updateData.disposition = '事假';
       }
 
-      const updatedRecord = await healthRecordManager.updateRecord(
-        editingRecord.id,
-        updateData
-      );
+      const response = await fetch(`/api/health-records/${editingRecord.id}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(updateData),
+      });
 
-      if (updatedRecord) {
+      const result = await response.json();
+
+      if (result.success) {
         toast({
           title: '保存成功',
         });
@@ -176,7 +188,7 @@ export default function HealthRecordsPage() {
         toast({
           variant: 'destructive',
           title: '保存失败',
-          description: '请稍后重试',
+          description: result.error || '请稍后重试',
         });
       }
     } catch (error) {

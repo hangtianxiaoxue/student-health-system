@@ -14,6 +14,17 @@ const nextConfig: NextConfig = {
       },
     ],
   },
+  // 配置 webpack，排除问题模块
+  webpack: (config, { isServer }) => {
+    if (!isServer) {
+      // 在客户端，排除 coze-coding-dev-sdk 和相关依赖
+      config.externals = config.externals || [];
+      config.externals.push({
+        'coze-coding-dev-sdk': 'commonjs coze-coding-dev-sdk',
+      });
+    }
+    return config;
+  },
 };
 
 export default nextConfig;

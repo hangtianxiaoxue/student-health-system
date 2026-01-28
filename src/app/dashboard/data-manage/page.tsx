@@ -5,7 +5,6 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Download, Upload, Database, BarChart3, Trash2, Users, Settings, HardDrive } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
-import { studentManager, healthRecordManager } from '@/storage/database';
 
 export default function DataManagePage() {
   const [stats, setStats] = useState({
@@ -23,14 +22,19 @@ export default function DataManagePage() {
 
   const loadStats = async () => {
     try {
-      const students = await studentManager.getStudents();
-      const records = await healthRecordManager.getRecords();
-      
+      const [studentsRes, recordsRes] = await Promise.all([
+        fetch('/api/students'),
+        fetch('/api/health-records'),
+      ]);
+
+      const studentsData = await studentsRes.json();
+      const recordsData = await recordsRes.json();
+
       setStats({
-        studentCount: students.length,
-        recordCount: records.length,
-        ruleCount: 0, // 暂时没有自动规则
-        storageSize: '0 KB', // 暂时无法计算
+        studentCount: studentsData.success ? studentsData.data.length : 0,
+        recordCount: recordsData.success ? recordsData.data.length : 0,
+        ruleCount: 0,
+        storageSize: '0 KB',
       });
     } catch (error) {
       console.error('Failed to load stats:', error);
@@ -40,8 +44,16 @@ export default function DataManagePage() {
   const handleExportAll = async () => {
     setIsLoading(true);
     try {
-      const students = await studentManager.getStudents();
-      const records = await healthRecordManager.getRecords();
+      const [studentsRes, recordsRes] = await Promise.all([
+        fetch('/api/students'),
+        fetch('/api/health-records'),
+      ]);
+
+      const studentsData = await studentsRes.json();
+      const recordsData = await recordsRes.json();
+
+      const students = studentsData.success ? studentsData.data : [];
+      const records = recordsData.success ? recordsData.data : [];
       
       const data = {
         exportTime: new Date().toISOString(),

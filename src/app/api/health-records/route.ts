@@ -1,0 +1,130 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { healthRecordManager } from '@/storage/database';
+import { getSession, canAccessAllData, canAccessClass } from '@/lib/session';
+
+export async function GET(request: NextRequest) {
+  try {
+    const user = await getSession();
+    
+    if (!user) {
+      return NextResponse.json(
+        { success: false, error: '未登录' },
+        { status: 401 }
+      );
+    }
+
+    const searchParams = request.nextUrl.searchParams;
+    const date = searchParams.get('date');
+    const classId = searchParams.get('classId');
+    const checkType = searchParams.get('checkType');
+    const studentName = searchParams.get('studentName');
+
+    let records = await healthRecordManager.getRecords();
+
+    // 过滤记录
+    if (date) {
+      records = records.filter(r => {
+        const recordDate = new Date(r.date).toISOString().split('T')[0];
+        return recordDate === date;
+      });
+    }
+
+    if (classId && classId !== 'all') {
+      if (!canAccessClass(user, classId)) {
+        return NextResponse.json(
+          { success: false, error: '权限不足' },
+          { status: 403 }
+        );
+      }
+      records = records.filter(r => {
+        const studentClass = (r as any).classId || (r as any).student?.classId;
+        return studentClass === classId;
+      });
+    } else if (!canAccessAllData(user)) {
+      // 班主任只能查看本班数据
+      records = records.filter(r => {
+        const studentClass = (r as any).classId || (r as any).student?.classId;
+        return studentClass === user.classId;
+      });
+    }
+
+    if (checkType) {
+      records = records.filter(r => r.checkType === checkType);
+    }
+
+    if (studentName) {
+      records = records.filter(r => {
+        const name = (r as any).studentName || (r as any).student?.name || '';
+        return name.includes(studentName);
+      });
+    }
+
+    return NextResponse.json({ success: true, data: records });
+  } catch (error) {
+    console.error('Get health records error:', error);
+    return NextResponse.json(
+      { success: false, error: '获取健康记录失败' },
+      { status: 500 }
+    );
+  }
+}
+
+export async function POST(request: NextRequest) {
+  try {
+    const user = await getSession();
+    
+    if (!user) {
+      return NextResponse.json(
+        { success: false, error: '未登录' },
+        { status: 401 }
+      );
+    }
+
+    const body = await request.json();
+    const { studentId, date, checkType, healthStatus, symptoms, disposition } = body;
+
+    const record = await healthRecordManager.createRecord({
+      studentId,
+      date: new Date(date),
+      checkType,
+      healthStatus,
+      symptoms,
+      disposition,
+      checkedBy: user.id,
+    });
+
+    return NextResponse.json({ success: true, data: record });
+  } catch (error) {
+    console.error('Create health record error:', error);
+    return NextResponse.json(
+      { success: false, error: '创建健康记录失败' },
+      { status: 500 }
+    );
+  }
+}
+
+export async function PUT(request: NextRequest) {
+  try {
+    const user = await getSession();
+    
+    if (!user) {
+      return NextResponse.json(
+        { success: false, error: '未登录' },
+        { status: 401 }
+      );
+    }
+
+    const body = await request.json();
+    const { id, ...updateData } = body;
+
+    const record = await healthRecordManager.updateRecord(id, updateData);
+
+    return NextResponse.json({ success: true, data: record });
+  } catch (error) {
+    console.error('Update health record error:', error);
+    return NextResponse.json(
+      { success: false, error: '更新健康记录失败' },
+      { status: 500 }
+    );
+  }
+}
