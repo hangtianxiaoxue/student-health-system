@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Download, Upload, Database, BarChart3, Trash2, Users, Settings, HardDrive } from 'lucide-react';
+import { Download, Upload, Database, BarChart3, Trash2, Users, Settings, HardDrive, RefreshCw } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 import { apiGet, apiPost, apiDelete } from '@/lib/api';
 
@@ -113,7 +113,7 @@ export default function DataManagePage() {
 
       toast({
         title: '清理成功',
-        description: data.message,
+        description: data.message + '。请刷新系统概览页面查看最新数据。',
       });
       await loadStats();
     } catch (error) {
@@ -165,6 +165,15 @@ export default function DataManagePage() {
 
   return (
     <div className="space-y-6">
+      {/* 页面标题和刷新按钮 */}
+      <div className="flex items-center justify-between">
+        <h1 className="text-2xl font-bold">数据管理</h1>
+        <Button onClick={loadStats} variant="outline" size="sm">
+          <RefreshCw className={`h-4 w-4 mr-2 ${isLoading ? 'animate-spin' : ''}`} />
+          刷新
+        </Button>
+      </div>
+
       {/* 统计信息 */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <Card>

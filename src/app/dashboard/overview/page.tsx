@@ -41,6 +41,18 @@ export default function OverviewPage() {
     loadOverviewData();
   }, []);
 
+  // 当页面获得焦点时自动刷新（从其他页面切换回来时）
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (!document.hidden) {
+        loadOverviewData();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
+  }, []);
+
   const loadOverviewData = async () => {
     try {
       setLoading(true);

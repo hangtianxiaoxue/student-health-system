@@ -17,7 +17,7 @@ export async function GET(request: NextRequest) {
     const classId = searchParams.get('classId');
     const name = searchParams.get('name');
 
-    let students = await studentManager.getStudents();
+    let students = await studentManager.getStudents({ limit: 10000 });
 
     if (classId && classId !== 'all') {
       if (!canAccessClass(user, classId)) {

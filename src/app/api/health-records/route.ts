@@ -19,7 +19,7 @@ export async function GET(request: NextRequest) {
     const checkType = searchParams.get('checkType');
     const studentName = searchParams.get('studentName');
 
-    let records = await healthRecordManager.getRecords();
+    let records = await healthRecordManager.getHealthRecords({ limit: 10000 });
 
     // 过滤记录
     if (date) {
@@ -83,7 +83,7 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const { studentId, date, checkType, healthStatus, symptoms, disposition } = body;
 
-    const record = await healthRecordManager.createRecord({
+    const record = await healthRecordManager.createHealthRecord({
       studentId,
       date: new Date(date),
       checkType,
@@ -117,7 +117,7 @@ export async function PUT(request: NextRequest) {
     const body = await request.json();
     const { id, ...updateData } = body;
 
-    const record = await healthRecordManager.updateRecord(id, updateData);
+    const record = await healthRecordManager.updateHealthRecord(id, updateData);
 
     return NextResponse.json({ success: true, data: record });
   } catch (error) {
