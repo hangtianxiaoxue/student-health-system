@@ -26,21 +26,6 @@ interface AutoFillRule {
   status: 'active' | 'inactive';
 }
 
-const CLASSES = [
-  { id: 'class_1_1', name: '一年级1班' },
-  { id: 'class_1_2', name: '一年级2班' },
-  { id: 'class_2_1', name: '二年级1班' },
-  { id: 'class_2_2', name: '二年级2班' },
-  { id: 'class_3_1', name: '三年级1班' },
-  { id: 'class_3_2', name: '三年级2班' },
-  { id: 'class_4_1', name: '四年级1班' },
-  { id: 'class_4_2', name: '四年级2班' },
-  { id: 'class_5_1', name: '五年级1班' },
-  { id: 'class_5_2', name: '五年级2班' },
-  { id: 'class_6_1', name: '六年级1班' },
-  { id: 'class_6_2', name: '六年级2班' },
-];
-
 export default function AutoFillPage() {
   const [rules, setRules] = useState<AutoFillRule[]>([]);
   const [showCreateDialog, setShowCreateDialog] = useState(false);
@@ -54,10 +39,24 @@ export default function AutoFillPage() {
     dates: [],
     status: 'active',
   });
+  const [classes, setClasses] = useState<Array<{ id: string; name: string }>>([]);
 
   useEffect(() => {
     loadRules();
+    loadClasses();
   }, []);
+
+  const loadClasses = async () => {
+    try {
+      const response = await fetch('/api/classes');
+      const data = await response.json();
+      if (data.success) {
+        setClasses(data.data);
+      }
+    } catch (error) {
+      console.error('Load classes error:', error);
+    }
+  };
 
   const handleCreateRule = async () => {
     if (!newRule.name || newRule.classIds.length === 0 || newRule.dates.length === 0) {
@@ -213,7 +212,7 @@ export default function AutoFillPage() {
                 <div className="space-y-2">
                   <Label>选择班级 *</Label>
                   <div className="grid grid-cols-2 md:grid-cols-3 gap-2 max-h-40 overflow-y-auto border rounded-md p-3">
-                    {CLASSES.map((cls) => (
+                    {classes.map((cls) => (
                       <div key={cls.id} className="flex items-center space-x-2">
                         <Checkbox
                           id={`class-${cls.id}`}
@@ -227,7 +226,7 @@ export default function AutoFillPage() {
                             } else {
                               setNewRule({
                                 ...newRule,
-
+                                classIds: newRule.classIds.filter(id => id !== cls.id),
                               });
                             }
                           }}
@@ -242,7 +241,7 @@ export default function AutoFillPage() {
                     <Button
                       variant="outline"
                       size="sm"
-                      onClick={() => setNewRule({ ...newRule, classIds: CLASSES.map((c) => c.id) })}
+                      onClick={() => setNewRule({ ...newRule, classIds: classes.map((c) => c.id) })}
                     >
                       全选
                     </Button>
