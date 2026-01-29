@@ -44,8 +44,19 @@ export async function POST(request: NextRequest) {
 
     const body = await request.json();
     
-    // 将 Date 对象转换为字符串数组
-    const dates = body.dates ? body.dates.map((d: Date) => d.toISOString()) : [];
+    // 处理 dates 字段：可能是 Date 对象数组或字符串数组
+    const dates = body.dates ? body.dates.map((d: Date | string) => {
+      if (typeof d === 'string') {
+        // 如果是字符串，确保是 ISO 格式
+        return d;
+      } else if (d instanceof Date) {
+        // 如果是 Date 对象，转换为 ISO 字符串
+        return d.toISOString();
+      } else {
+        // 其他情况，尝试转换为字符串
+        return String(d);
+      }
+    }) : [];
     
     const rule = await autoFillRuleManager.createAutoFillRule({
       name: body.name,
