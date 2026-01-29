@@ -83,6 +83,11 @@ export class ClassManager {
       .orderBy(classes.name);
   }
 
+  async getAllClasses(): Promise<Class[]> {
+    const db = await getDb();
+    return db.select().from(classes);
+  }
+
   async searchClasses(
     keyword: string,
     limit: number = 20

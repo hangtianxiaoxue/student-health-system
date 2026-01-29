@@ -1,71 +1,74 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { format } from 'date-fns';
 import { CalendarIcon, Search, Download } from 'lucide-react';
+import { apiGet, apiPost } from '@/lib/api';
 
 export default function QueryPage() {
   const [startDate, setStartDate] = useState<Date | undefined>(undefined);
   const [endDate, setEndDate] = useState<Date | undefined>(undefined);
-  const [selectedClass, setSelectedClass] = useState('');
+  const [selectedClass, setSelectedClass] = useState('all');
   const [healthStatus, setHealthStatus] = useState('all');
   const [loading, setLoading] = useState(false);
   const [results, setResults] = useState<any[]>([]);
+  const [classes, setClasses] = useState<Array<{ id: string; name: string }>>([]);
 
-  const classes = [
-    { id: 'all', name: '全部班级' },
-    { id: 'class_1_1', name: '一年级1班' },
-    { id: 'class_1_2', name: '一年级2班' },
-    { id: 'class_2_1', name: '二年级1班' },
-    { id: 'class_2_2', name: '二年级2班' },
-  ];
+  useEffect(() => {
+    loadClasses();
+  }, []);
+
+  const loadClasses = async () => {
+    try {
+      const response = await apiGet('/api/students');
+      const data = await response.json();
+      
+      if (data.success) {
+        // 从学生数据中提取班级
+        const classSet = new Set<string>();
+        data.data.forEach((student: any) => {
+          if (student.classId) {
+            classSet.add(student.classId);
+          }
+        });
+        const classList = Array.from(classSet).map(id => ({
+          id,
+          name: id,
+        }));
+        setClasses([{ id: 'all', name: '全部班级' }, ...classList]);
+      }
+    } catch (error) {
+      console.error('Failed to load classes:', error);
+    }
+  };
 
   const handleSearch = async () => {
     setLoading(true);
     try {
-      // 这里应该调用实际的 API
-      // 暂时使用模拟数据
-      const mockResults = [
-        {
-          date: '2024-01-15',
-          className: '一年级1班',
-          studentName: '张小明',
-          guardianName: '张父',
-          guardianPhone: '138****1234',
-          address: '天河路123号',
-          headTeacherName: '张老师',
-          headTeacherPhone: '138****5678',
-          checkType: '晨检',
-          healthStatus: '正常',
-          symptoms: '',
-          disposition: '',
-        },
-        {
-          date: '2024-01-15',
-          className: '一年级1班',
-          studentName: '李小红',
-          guardianName: '李母',
-          guardianPhone: '139****2345',
-          address: '天河路124号',
-          headTeacherName: '张老师',
-          headTeacherPhone: '138****5678',
-          checkType: '晨检',
-          healthStatus: '异常',
-          symptoms: '发烧',
-          disposition: '通知家长',
-        },
-      ];
+      const response = await apiPost('/api/query', {
+        startDate: startDate ? startDate.toISOString() : undefined,
+        endDate: endDate ? endDate.toISOString() : undefined,
+        classId: selectedClass,
+        healthStatus,
+      });
       
-      setResults(mockResults);
+      const data = await response.json();
+      
+      if (data.success) {
+        setResults(data.data);
+      } else {
+        console.error('Search failed:', data.error);
+        alert('查询失败：' + (data.error || '请稍后重试'));
+      }
     } catch (error) {
       console.error('Search failed:', error);
+      alert('查询失败，请稍后重试');
     } finally {
       setLoading(false);
     }

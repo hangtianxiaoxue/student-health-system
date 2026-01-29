@@ -50,9 +50,18 @@ export async function POST(request: NextRequest) {
 
 async function clearAllData() {
   // 删除所有健康记录
+  await healthRecordManager.deleteAllHealthRecords();
+  
+  // 删除所有学生
   const allStudents = await studentManager.getStudents();
   for (const student of allStudents) {
     await studentManager.deleteStudent(student.id);
+  }
+  
+  // 删除所有班级
+  const allClasses = await classManager.getAllClasses();
+  for (const cls of allClasses) {
+    await classManager.deleteClass(cls.id);
   }
   
   // 删除所有用户（除了 admin）

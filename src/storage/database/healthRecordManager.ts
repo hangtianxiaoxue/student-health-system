@@ -152,6 +152,12 @@ export class HealthRecordManager {
     return result.rowCount ?? 0;
   }
 
+  async deleteAllHealthRecords(): Promise<number> {
+    const db = await getDb();
+    const result = await db.delete(healthRecords);
+    return result.rowCount ?? 0;
+  }
+
   async getAbnormalRecords(
     date: Date,
     checkType?: string,

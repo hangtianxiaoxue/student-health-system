@@ -13,6 +13,7 @@ import {
   Phone,
   PhoneCall
 } from 'lucide-react';
+import { apiGet } from '@/lib/api';
 
 export default function OverviewPage() {
   const [loading, setLoading] = useState(true);
@@ -42,49 +43,15 @@ export default function OverviewPage() {
   const loadOverviewData = async () => {
     try {
       setLoading(true);
+      const response = await apiGet('/api/overview');
+      const data = await response.json();
       
-      // 这里应该调用实际的 API
-      // 暂时使用模拟数据
-      setStats({
-        totalStudents: 480,
-        todayAbnormal: 5,
-        completionRate: 98.5,
-        totalClasses: 12,
-        totalTeachers: 12,
-      });
-      
-      setTeachers([
-        {
-          id: '1',
-          name: '张老师',
-          classId: 'class_1_1',
-          className: '一年级1班',
-          phone: '138****1234',
-          studentCount: 40,
-          todayAbnormal: 1,
-          completionRate: 100,
-        },
-        {
-          id: '2',
-          name: '李老师',
-          classId: 'class_1_2',
-          className: '一年级2班',
-          phone: '139****5678',
-          studentCount: 38,
-          todayAbnormal: 0,
-          completionRate: 100,
-        },
-        {
-          id: '3',
-          name: '王老师',
-          classId: 'class_2_1',
-          className: '二年级1班',
-          phone: '137****9012',
-          studentCount: 42,
-          todayAbnormal: 2,
-          completionRate: 95,
-        },
-      ]);
+      if (data.success) {
+        setStats(data.data.stats);
+        setTeachers(data.data.teachers);
+      } else {
+        console.error('Failed to load overview data:', data.error);
+      }
     } catch (error) {
       console.error('Failed to load overview data:', error);
     } finally {
