@@ -16,7 +16,7 @@ export async function GET(request: NextRequest) {
     const isDoctor = user.role === 'doctor';
 
     // 获取所有学生
-    const allStudents = await studentManager.getStudents();
+    const allStudents = await studentManager.getStudents({ limit: 10000 });
     
     // 获取所有班级
     const allClasses = await classManager.getAllClasses();

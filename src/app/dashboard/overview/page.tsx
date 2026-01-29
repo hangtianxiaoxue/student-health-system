@@ -11,7 +11,8 @@ import {
   Building2, 
   UserCheck,
   Phone,
-  PhoneCall
+  PhoneCall,
+  RefreshCw
 } from 'lucide-react';
 import { apiGet } from '@/lib/api';
 
@@ -69,6 +70,15 @@ export default function OverviewPage() {
 
   return (
     <div className="space-y-6">
+      {/* 页面标题和刷新按钮 */}
+      <div className="flex items-center justify-between">
+        <h1 className="text-2xl font-bold">系统概览</h1>
+        <Button onClick={loadOverviewData} variant="outline" size="sm">
+          <RefreshCw className={`h-4 w-4 mr-2 ${loading ? 'animate-spin' : ''}`} />
+          刷新
+        </Button>
+      </div>
+
       {/* 统计卡片 */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatsCard
