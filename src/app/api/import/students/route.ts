@@ -63,19 +63,19 @@ export async function POST(request: NextRequest) {
 
       // 提取数据（根据用户提供的 Excel 格式）
       // 格式：班级, 姓名, 性别, 身份证号, 出生日期, 入学年份, 监护人姓名, 监护人电话, 家庭住址, 班主任, 班主任电话
-      const className = row[0] || '';
-      const name = row[1] || '';
-      const gender = row[2] || '男';
+      const className = String(row[0] || '');
+      const name = String(row[1] || '');
+      const gender = String(row[2] || '男');
       // row[3] 是身份证号（暂不使用）
       // row[4] 是出生日期（暂不使用）
       // row[5] 是入学年份（暂不使用）
-      const guardianName = row[6] || '';
+      const guardianName = String(row[6] || '');
       const guardianPhones = String(row[7] || '');
-      const address = row[8] || '';
-      const headTeacherName = row[9] || '';
-      const headTeacherPhone = row[10] || '';
+      const address = String(row[8] || '');
+      const headTeacherName = String(row[9] || '');
+      const headTeacherPhone = String(row[10] || '');
 
-      if (!name || !className) {
+      if (!name.trim() || !className.trim()) {
         return null;
       }
 
@@ -86,15 +86,15 @@ export async function POST(request: NextRequest) {
         .filter((p: string) => p);
 
       return {
-        name,
-        gender: gender || '男',
-        guardianName: guardianName || name + '的家长',
+        name: name.trim(),
+        gender: gender.trim() || '男',
+        guardianName: guardianName.trim() || name + '的家长',
         guardianPhone1: phones[0] || '',
         guardianPhone2: phones[1] || null,
-        address: address || '',
-        classId: className, // 使用班级名称作为 classId
-        headTeacherName: headTeacherName || '',
-        headTeacherPhone: headTeacherPhone || '',
+        address: address.trim(),
+        classId: className.trim(), // 使用班级名称作为 classId
+        headTeacherName: headTeacherName.trim(),
+        headTeacherPhone: headTeacherPhone.trim(),
       };
     }).filter((s): s is Exclude<typeof s, null> => s !== null);
 
@@ -162,7 +162,7 @@ export async function POST(request: NextRequest) {
         const newClass = await classManager.createClass({
           id: `class_${uuidv4().replace(/-/g, '').substring(0, 16)}`, // 生成简短的唯一ID
           name: className,
-          grade: grade,
+          grade: grade || '',
         });
         createdClasses.push(newClass);
       }
