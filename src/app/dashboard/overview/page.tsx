@@ -185,13 +185,35 @@ export default function OverviewPage() {
         </CardHeader>
         <CardContent>
           <div className="space-y-2">
-            <div className="flex items-start gap-2 p-3 bg-yellow-50 border border-yellow-200 rounded-md">
-              <AlertTriangle className="h-5 w-5 text-yellow-600 flex-shrink-0 mt-0.5" />
-              <div>
-                <p className="text-sm font-medium text-yellow-800">异常记录提醒</p>
-                <p className="text-sm text-yellow-700">今日有 5 条异常记录需要关注</p>
+            {stats.todayAbnormal > 0 ? (
+              <div className="flex items-start gap-2 p-3 bg-yellow-50 border border-yellow-200 rounded-md">
+                <AlertTriangle className="h-5 w-5 text-yellow-600 flex-shrink-0 mt-0.5" />
+                <div>
+                  <p className="text-sm font-medium text-yellow-800">异常记录提醒</p>
+                  <p className="text-sm text-yellow-700">今日有 {stats.todayAbnormal} 条异常记录需要关注</p>
+                </div>
               </div>
-            </div>
+            ) : (
+              <div className="flex items-start gap-2 p-3 bg-green-50 border border-green-200 rounded-md">
+                <CheckCircle className="h-5 w-5 text-green-600 flex-shrink-0 mt-0.5" />
+                <div>
+                  <p className="text-sm font-medium text-green-800">今日检查完成</p>
+                  <p className="text-sm text-green-700">今日暂无异常记录，一切正常</p>
+                </div>
+              </div>
+            )}
+            
+            {stats.completionRate < 100 && (
+              <div className="flex items-start gap-2 p-3 bg-blue-50 border border-blue-200 rounded-md">
+                <Activity className="h-5 w-5 text-blue-600 flex-shrink-0 mt-0.5" />
+                <div>
+                  <p className="text-sm font-medium text-blue-800">检查完成率提醒</p>
+                  <p className="text-sm text-blue-700">
+                    今日检查完成率为 {stats.completionRate}%，还有 {stats.totalStudents * 3 - Math.round(stats.totalStudents * 3 * stats.completionRate / 100)} 条检查记录待完成
+                  </p>
+                </div>
+              </div>
+            )}
           </div>
         </CardContent>
       </Card>
