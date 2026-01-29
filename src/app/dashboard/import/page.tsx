@@ -76,9 +76,17 @@ export default function ImportPage() {
       console.log('Import response data:', data);
 
       if (!response.ok || !data.success) {
+        // 构建详细的错误消息
+        let errorMessage = data.error || '导入失败';
+        
+        // 如果有详细错误信息，添加到错误消息中
+        if (data.details && Array.isArray(data.details) && data.details.length > 0) {
+          errorMessage += '\n\n详细错误：\n' + data.details.join('\n');
+        }
+        
         setImportResult({
           success: false,
-          message: data.error || '导入失败',
+          message: errorMessage,
         });
         return;
       }
@@ -160,7 +168,8 @@ export default function ImportPage() {
               <li>• 支持 Excel 格式（.xlsx 或 .xls）</li>
               <li>• 请先下载模板，按照模板格式填写数据</li>
               <li>• 系统会自动根据班级信息进行归类</li>
-              <li>• 必填列：班级、姓名、性别、监护人电话</li>
+              <li>• 必填列：班级、姓名、性别</li>
+              <li>• 监护人电话为11位数字，留空可忽略</li>
               <li>• 系统会自动创建不存在的班级</li>
               <li>• 同一班级的班主任信息需保持一致</li>
             </ul>
@@ -262,10 +271,17 @@ export default function ImportPage() {
                 ) : (
                   <AlertCircle className="h-5 w-5 text-red-600 flex-shrink-0 mt-0.5" />
                 )}
-                <div>
+                <div className="flex-1">
                   <p
                     className={`font-medium ${
                       importResult.success ? 'text-green-900' : 'text-red-900'
+                    }`}
+                  >
+                    {importResult.success ? '操作成功' : '操作失败'}
+                  </p>
+                  <p
+                    className={`text-sm mt-1 whitespace-pre-wrap ${
+                      importResult.success ? 'text-green-700' : 'text-red-700'
                     }`}
                   >
                     {importResult.message}

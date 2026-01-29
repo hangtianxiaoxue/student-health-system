@@ -42,13 +42,19 @@ export async function POST(request: NextRequest) {
     const jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
 
     if (!jsonData || jsonData.length === 0) {
+      console.error('Import students - No data in Excel file');
       return NextResponse.json(
         { success: false, error: '文件内容为空' },
         { status: 400 }
       );
     }
 
+    console.log('Import students - First row (header):', jsonData[0]);
+    console.log('Import students - Total data rows:', jsonData.length);
+
     // 批量导入学生数据
+    console.log('Processing Excel data, total rows:', jsonData.length);
+    
     const studentsToImport = jsonData.map((row: any, index: number) => {
       // 跳过表头（第一行是"班级"、"姓名"等）
       if (index === 0 && typeof row[0] === 'string') {
@@ -92,32 +98,44 @@ export async function POST(request: NextRequest) {
       };
     }).filter((s): s is Exclude<typeof s, null> => s !== null);
 
+    console.log('Import students - Valid students after filtering:', studentsToImport.length);
+    console.log('Import students - Sample student:', studentsToImport[0]);
+
     if (studentsToImport.length === 0) {
+      console.error('Import students - No valid student data after parsing');
       return NextResponse.json(
-        { success: false, error: '没有有效的学生数据' },
+        { success: false, error: '没有有效的学生数据，请检查文件格式是否正确' },
         { status: 400 }
       );
     }
 
     // 校验数据格式
+    console.log('Import students - Validating data for', studentsToImport.length, 'students');
+    
     const errors: string[] = [];
     studentsToImport.forEach((student, idx) => {
       const rowNum = idx + 2; // Excel 行号（从第2行开始）
-      if (!student.name) {
+      if (!student.name || student.name.trim() === '') {
         errors.push(`第 ${rowNum} 行：缺少姓名`);
       }
       if (!student.gender || (student.gender !== '男' && student.gender !== '女')) {
-        errors.push(`第 ${rowNum} 行：性别必须是"男"或"女"`);
+        errors.push(`第 ${rowNum} 行：性别必须是"男"或"女"（当前值："${student.gender}"）`);
       }
-      if (!student.classId) {
+      if (!student.classId || student.classId.trim() === '') {
         errors.push(`第 ${rowNum} 行：缺少班级信息`);
       }
-      if (student.guardianPhone1 && !/^\d{11}$/.test(student.guardianPhone1)) {
-        errors.push(`第 ${rowNum} 行：监护人电话格式错误，应为11位数字`);
+      // 如果有监护人电话，验证格式
+      if (student.guardianPhone1 && student.guardianPhone1.trim() !== '') {
+        if (!/^\d{11}$/.test(student.guardianPhone1.trim())) {
+          errors.push(`第 ${rowNum} 行：监护人电话格式错误，应为11位数字（当前值："${student.guardianPhone1}"）`);
+        }
       }
     });
 
+    console.log('Import students - Validation errors:', errors);
+
     if (errors.length > 0) {
+      console.error('Import students - Data format validation failed');
       return NextResponse.json(
         { success: false, error: '数据格式错误', details: errors },
         { status: 400 }
