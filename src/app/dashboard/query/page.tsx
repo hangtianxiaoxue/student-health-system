@@ -26,22 +26,11 @@ export default function QueryPage() {
 
   const loadClasses = async () => {
     try {
-      const response = await apiGet('/api/students');
+      const response = await apiGet('/api/classes');
       const data = await response.json();
       
       if (data.success) {
-        // 从学生数据中提取班级
-        const classSet = new Set<string>();
-        data.data.forEach((student: any) => {
-          if (student.classId) {
-            classSet.add(student.classId);
-          }
-        });
-        const classList = Array.from(classSet).map(id => ({
-          id,
-          name: id,
-        }));
-        setClasses([{ id: 'all', name: '全部班级' }, ...classList]);
+        setClasses([{ id: 'all', name: '全部班级' }, ...data.data]);
       }
     } catch (error) {
       console.error('Failed to load classes:', error);
