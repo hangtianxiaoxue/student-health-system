@@ -7,14 +7,19 @@ import { v4 as uuidv4 } from 'uuid';
 
 export async function POST(request: NextRequest) {
   try {
+    console.log('Import students - Starting import process');
+    
     const user = await getSession(request);
     
     if (!user) {
+      console.error('Import students - No session found');
       return NextResponse.json(
         { success: false, error: '请先登录' },
         { status: 401 }
       );
     }
+    
+    console.log('Import students - User:', user.username, user.role);
 
     // 校医可以导入所有数据，班主任只能导入自己班级的数据
     const isDoctor = user.role === 'doctor';

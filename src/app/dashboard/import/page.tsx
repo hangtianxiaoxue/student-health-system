@@ -62,12 +62,18 @@ export default function ImportPage() {
 
     setImporting(true);
     try {
+      console.log('Starting import, file:', file.name, 'size:', file.size);
+      
       const formData = new FormData();
       formData.append('file', file);
 
       const response = await apiPost('/api/import/students', formData, true);
+      
+      console.log('Import response status:', response.status);
+      console.log('Import response headers:', Object.fromEntries(response.headers.entries()));
 
       const data = await response.json();
+      console.log('Import response data:', data);
 
       if (!response.ok || !data.success) {
         setImportResult({
@@ -79,7 +85,7 @@ export default function ImportPage() {
 
       setImportResult({
         success: true,
-        message: '导入成功',
+        message: `导入成功，已导入 ${data.importedCount} 条数据${data.createdClasses ? `，创建了 ${data.createdClasses} 个班级` : ''}`,
         count: data.importedCount,
       });
       setFile(null);
@@ -88,10 +94,21 @@ export default function ImportPage() {
       }
     } catch (error) {
       console.error('Import failed:', error);
-      setImportResult({
-        success: false,
-        message: '导入失败，请稍后重试',
-      });
+      const errorMessage = (error as Error).message || '导入失败，请稍后重试';
+      console.error('Error message:', errorMessage);
+      
+      // 如果是网络错误，提供更详细的提示
+      if (errorMessage.includes('Failed to fetch')) {
+        setImportResult({
+          success: false,
+          message: '网络错误，请检查网络连接或刷新页面后重试',
+        });
+      } else {
+        setImportResult({
+          success: false,
+          message: errorMessage,
+        });
+      }
     } finally {
       setImporting(false);
     }
