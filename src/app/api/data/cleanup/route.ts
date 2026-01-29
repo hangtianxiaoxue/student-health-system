@@ -19,10 +19,11 @@ export async function POST(request: NextRequest) {
     switch (action) {
       case 'clearAll':
         // 清空所有数据
-        await clearAllData();
+        const stats = await clearAllData();
         return NextResponse.json({
           success: true,
           message: '所有数据已清空',
+          stats,
         });
 
       case 'clearHistory':
@@ -49,26 +50,44 @@ export async function POST(request: NextRequest) {
 }
 
 async function clearAllData() {
+  console.log('Starting to clear all data...');
+  
   // 删除所有健康记录
-  await healthRecordManager.deleteAllHealthRecords();
+  const deletedRecordsCount = await healthRecordManager.deleteAllHealthRecords();
+  console.log(`Deleted ${deletedRecordsCount} health records`);
   
   // 删除所有学生
-  const allStudents = await studentManager.getStudents();
+  const allStudents = await studentManager.getStudents({ limit: 10000 });
+  console.log(`Found ${allStudents.length} students to delete`);
   for (const student of allStudents) {
     await studentManager.deleteStudent(student.id);
   }
+  console.log(`Deleted ${allStudents.length} students`);
   
   // 删除所有班级
   const allClasses = await classManager.getAllClasses();
+  console.log(`Found ${allClasses.length} classes to delete`);
   for (const cls of allClasses) {
     await classManager.deleteClass(cls.id);
   }
+  console.log(`Deleted ${allClasses.length} classes`);
   
   // 删除所有用户（除了 admin）
   const allUsers = await userManager.getUsers();
+  console.log(`Found ${allUsers.length} users`);
+  let deletedUsersCount = 0;
   for (const user of allUsers) {
     if (user.username !== 'admin') {
       await userManager.deleteUser(user.id);
+      deletedUsersCount++;
     }
   }
+  console.log(`Deleted ${deletedUsersCount} users`);
+  
+  return {
+    deletedRecordsCount,
+    deletedStudentsCount: allStudents.length,
+    deletedClassesCount: allClasses.length,
+    deletedUsersCount,
+  };
 }

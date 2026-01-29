@@ -115,6 +115,14 @@ export default function DataManagePage() {
         title: '清理成功',
         description: data.message + '。请刷新系统概览页面查看最新数据。',
       });
+      
+      // 显示详细的清理统计
+      if (data.stats) {
+        console.log('Cleanup stats:', data.stats);
+        const { deletedRecordsCount, deletedStudentsCount, deletedClassesCount, deletedUsersCount } = data.stats;
+        alert(`清理完成！\n删除健康记录：${deletedRecordsCount} 条\n删除学生：${deletedStudentsCount} 人\n删除班级：${deletedClassesCount} 个\n删除用户：${deletedUsersCount} 人`);
+      }
+      
       await loadStats();
     } catch (error) {
       toast({
