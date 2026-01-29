@@ -160,11 +160,13 @@ export default function AutoFillPage() {
       const response = await fetch('/api/auto-fill/rules');
       const data = await response.json();
       if (data.success) {
-        setRules(data.data);
+        setRules(data.data || []);
+      } else {
+        setRules([]);
       }
     } catch (error) {
       console.error('Load rules error:', error);
-      toast.error('加载规则失败');
+      setRules([]);
     }
   };
 
