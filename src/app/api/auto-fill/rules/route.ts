@@ -17,7 +17,7 @@ export async function GET() {
     
     return NextResponse.json({
       success: true,
-      rules: rules.map(r => ({
+      data: rules.map(r => ({
         ...r,
         dates: (r.dates as string[]).map(d => new Date(d)),
       })),
@@ -43,19 +43,30 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
+    
+    // 将 Date 对象转换为字符串数组
+    const dates = body.dates ? body.dates.map((d: Date) => d.toISOString()) : [];
+    
     const rule = await autoFillRuleManager.createAutoFillRule({
-      ...body,
+      name: body.name,
+      year: body.year,
+      classIds: body.classIds,
+      morningTime: body.morningTime,
+      noonTime: body.noonTime,
+      eveningTime: body.eveningTime,
+      dates,
+      status: body.status,
       createdBy: user.id,
     });
 
     return NextResponse.json({
       success: true,
-      rule,
+      data: rule,
     });
   } catch (error) {
     console.error('Create auto fill rule error:', error);
     return NextResponse.json(
-      { success: false, error: '创建规则失败' },
+      { success: false, error: '创建规则失败：' + (error as Error).message },
       { status: 500 }
     );
   }

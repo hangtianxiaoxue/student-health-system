@@ -25,7 +25,7 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
     if (updatedRule) {
       return NextResponse.json({
         success: true,
-        rule: updatedRule,
+        data: updatedRule,
       });
     } else {
       return NextResponse.json(

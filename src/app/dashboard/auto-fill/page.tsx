@@ -76,7 +76,7 @@ export default function AutoFillPage() {
           morningTime: newRule.morningTime,
           noonTime: newRule.noonTime,
           eveningTime: newRule.eveningTime,
-    
+          dates: newRule.dates,
           status: newRule.status,
         }),
       });
