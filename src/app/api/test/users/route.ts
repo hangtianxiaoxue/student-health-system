@@ -12,6 +12,7 @@ export async function GET() {
         username: u.username,
         role: u.role,
         name: u.name,
+        classId: u.classId,
         isActive: u.isActive,
       })),
     });

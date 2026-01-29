@@ -46,14 +46,47 @@ export async function GET(request: NextRequest) {
   }
 }
 
+export async function POST(request: NextRequest) {
+  try {
+    const user = await getSession();
+    
+    if (!user) {
+      return NextResponse.json(
+        { success: false, error: '未登录' },
+        { status: 401 }
+      );
+    }
+
+    const body = await request.json();
+    
+    // 检查权限：校医可以创建任何班级的学生，班主任只能创建本班学生
+    if (user.role === 'teacher' && body.classId !== user.classId) {
+      return NextResponse.json(
+        { success: false, error: '权限不足，只能创建本班学生' },
+        { status: 403 }
+      );
+    }
+
+    const student = await studentManager.createStudent(body);
+
+    return NextResponse.json({ success: true, data: student });
+  } catch (error) {
+    console.error('Create student error:', error);
+    return NextResponse.json(
+      { success: false, error: '创建学生失败' },
+      { status: 500 }
+    );
+  }
+}
+
 export async function DELETE(request: NextRequest) {
   try {
     const user = await getSession();
     
-    if (!user || !canAccessAllData(user)) {
+    if (!user) {
       return NextResponse.json(
-        { success: false, error: '权限不足' },
-        { status: 403 }
+        { success: false, error: '未登录' },
+        { status: 401 }
       );
     }
 
@@ -64,6 +97,23 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json(
         { success: false, error: '缺少学生ID' },
         { status: 400 }
+      );
+    }
+
+    // 获取学生信息
+    const student = await studentManager.getStudentById(id);
+    if (!student) {
+      return NextResponse.json(
+        { success: false, error: '学生不存在' },
+        { status: 404 }
+      );
+    }
+
+    // 检查权限：校医可以删除所有学生，班主任只能删除本班学生
+    if (user.role === 'teacher' && student.classId !== user.classId) {
+      return NextResponse.json(
+        { success: false, error: '权限不足，只能删除本班学生' },
+        { status: 403 }
       );
     }
 

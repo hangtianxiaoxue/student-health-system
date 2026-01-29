@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -22,22 +22,28 @@ export default function LoginPage() {
   const [classId, setClassId] = useState('');
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [classes, setClasses] = useState<Array<{ id: string; name: string }>>([]);
+  const [isLoadingClasses, setIsLoadingClasses] = useState(false);
 
-  // 模拟班级数据（实际应该从 API 获取）
-  const classes = [
-    { id: 'class_1_1', name: '一年级1班' },
-    { id: 'class_1_2', name: '一年级2班' },
-    { id: 'class_2_1', name: '二年级1班' },
-    { id: 'class_2_2', name: '二年级2班' },
-    { id: 'class_3_1', name: '三年级1班' },
-    { id: 'class_3_2', name: '三年级2班' },
-    { id: 'class_4_1', name: '四年级1班' },
-    { id: 'class_4_2', name: '四年级2班' },
-    { id: 'class_5_1', name: '五年级1班' },
-    { id: 'class_5_2', name: '五年级2班' },
-    { id: 'class_6_1', name: '六年级1班' },
-    { id: 'class_6_2', name: '六年级2班' },
-  ];
+  // 加载班级列表
+  useEffect(() => {
+    loadClasses();
+  }, []);
+
+  const loadClasses = async () => {
+    setIsLoadingClasses(true);
+    try {
+      const response = await fetch('/api/classes');
+      const data = await response.json();
+      if (data.success) {
+        setClasses(data.data);
+      }
+    } catch (error) {
+      console.error('Failed to load classes:', error);
+    } finally {
+      setIsLoadingClasses(false);
+    }
+  };
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
