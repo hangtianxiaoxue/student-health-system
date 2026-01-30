@@ -202,7 +202,7 @@ export default function LoginPage() {
                   </p>
                 ) : (
                   <p className="text-xs text-muted-foreground text-center">
-                    班主任：用户名为姓名拼音 / 密码为手机号后六位
+                    班主任：用户名为班主任姓名 / 密码为手机号后六位
                   </p>
                 )}
               </div>
