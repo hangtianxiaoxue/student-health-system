@@ -127,11 +127,11 @@ export default function LoginPage() {
               {loginType === 'teacher' && (
                 <>
                   <div className="space-y-2">
-                    <Label htmlFor="teacher-username">用户名（姓名拼音）</Label>
+                    <Label htmlFor="teacher-username">班主任姓名</Label>
                     <Input
                       id="teacher-username"
                       type="text"
-                      placeholder="请输入姓名拼音"
+                      placeholder="请输入班主任姓名"
                       value={username}
                       onChange={(e) => setUsername(e.target.value)}
                       disabled={isLoading}
