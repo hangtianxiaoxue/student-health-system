@@ -11,6 +11,7 @@ import AutoFillPage from './auto-fill/page';
 import AutoExportPage from './auto-export/page';
 import DataManagePage from './data-manage/page';
 import OfflinePage from './offline/page';
+import AdminTeachersPage from './admin/teachers/page';
 import { useAppStore } from '@/store/app';
 
 export default function DashboardPage() {
@@ -40,6 +41,8 @@ export default function DashboardPage() {
         return <AutoExportPage />;
       case 'data-manage':
         return <DataManagePage />;
+      case 'admin-teachers':
+        return <AdminTeachersPage />;
       case 'offline':
         return <OfflinePage />;
       default:

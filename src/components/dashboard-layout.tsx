@@ -19,6 +19,7 @@ import {
   LogOut,
   Menu,
   X,
+  Users,
 } from 'lucide-react';
 import { Toaster } from '@/components/ui/sonner';
 
@@ -65,6 +66,7 @@ export default function DashboardLayout({
     { value: 'auto-export', label: '自动导出', icon: Download },
     { value: 'query', label: '数据查询', icon: Search },
     { value: 'data-manage', label: '数据管理', icon: Database },
+    { value: 'admin-teachers', label: '班主任管理', icon: Users },
     { value: 'offline', label: '离线设置', icon: Wifi },
   ] : [
     { value: 'overview', label: '系统概览', icon: BarChart3 },

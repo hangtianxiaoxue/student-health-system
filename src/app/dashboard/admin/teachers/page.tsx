@@ -1,0 +1,221 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { useAppStore } from '@/store/app';
+import { Users, Plus, CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
+import { apiGet, apiPost } from '@/lib/api';
+
+interface Teacher {
+  name: string;
+  phone: string;
+  className: string;
+  classId: string;
+}
+
+export default function AdminTeachersPage() {
+  const router = useRouter();
+  const user = useAppStore((state) => state.user);
+  const [teachers, setTeachers] = useState<Teacher[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [result, setResult] = useState<{ created: number; failed: number; results: any[]; errors: string[] } | null>(null);
+
+  // 检查用户是否已登录
+  useEffect(() => {
+    if (!user) {
+      router.replace('/login');
+    } else if (user.role !== 'doctor') {
+      router.replace('/dashboard');
+    }
+  }, [user, router]);
+
+  // 如果用户未登录或不是校医，不渲染内容
+  if (!user || user.role !== 'doctor') {
+    return null;
+  }
+
+  const extractTeachers = async () => {
+    setLoading(true);
+    setResult(null);
+    try {
+      const response = await apiGet('/api/admin/extract-teachers');
+      const data = await response.json();
+      
+      if (data.success) {
+        setTeachers(data.data);
+      } else {
+        alert('提取失败：' + (data.error || '请稍后重试'));
+      }
+    } catch (error) {
+      console.error('Extract teachers error:', error);
+      alert('提取失败，请稍后重试');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const createTeachers = async () => {
+    if (teachers.length === 0) {
+      alert('请先提取班主任信息');
+      return;
+    }
+
+    setCreating(true);
+    setResult(null);
+    try {
+      const response = await apiPost('/api/admin/create-teachers', { teachers });
+      const data = await response.json();
+      
+      if (data.success) {
+        setResult(data);
+        alert(`成功创建 ${data.created} 个班主任账号，失败 ${data.failed} 个`);
+      } else {
+        alert('创建失败：' + (data.error || '请稍后重试'));
+      }
+    } catch (error) {
+      console.error('Create teachers error:', error);
+      alert('创建失败，请稍后重试');
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Users className="w-5 h-5" />
+            班主任账号管理
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="space-y-4">
+            <div className="p-4 bg-blue-50 border border-blue-200 rounded-md">
+              <h4 className="font-semibold text-blue-900 mb-2">操作说明</h4>
+              <ul className="text-sm text-blue-800 space-y-1">
+                <li>1. 点击"提取班主任信息"从已导入的学生数据中提取所有班主任信息</li>
+                <li>2. 查看提取的班主任列表，确认信息无误</li>
+                <li>3. 点击"批量创建班主任账号"自动创建所有班主任账号</li>
+                <li>4. 班主任登录账号为姓名，密码为手机号后六位</li>
+              </ul>
+            </div>
+
+            <div className="flex gap-2">
+              <Button onClick={extractTeachers} disabled={loading || creating}>
+                {loading ? (
+                  <>
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    提取中...
+                  </>
+                ) : (
+                  <>
+                    <Plus className="h-4 w-4 mr-2" />
+                    提取班主任信息
+                  </>
+                )}
+              </Button>
+              <Button 
+                onClick={createTeachers} 
+                disabled={teachers.length === 0 || creating}
+                variant="default"
+              >
+                {creating ? (
+                  <>
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    创建中...
+                  </>
+                ) : (
+                  <>
+                    <CheckCircle2 className="h-4 w-4 mr-2" />
+                    批量创建班主任账号 ({teachers.length})
+                  </>
+                )}
+              </Button>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {teachers.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>
+              班主任信息列表 ({teachers.length})
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="overflow-x-auto">
+              <table className="w-full">
+                <thead>
+                  <tr className="border-b">
+                    <th className="text-left p-3 font-medium">序号</th>
+                    <th className="text-left p-3 font-medium">姓名</th>
+                    <th className="text-left p-3 font-medium">电话</th>
+                    <th className="text-left p-3 font-medium">班级</th>
+                    <th className="text-left p-3 font-medium">初始密码</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {teachers.map((teacher, index) => (
+                    <tr key={index} className="border-b hover:bg-muted/50">
+                      <td className="p-3">{index + 1}</td>
+                      <td className="p-3 font-medium">{teacher.name}</td>
+                      <td className="p-3">{teacher.phone}</td>
+                      <td className="p-3">{teacher.className}</td>
+                      <td className="p-3 text-sm text-muted-foreground">
+                        {teacher.phone.slice(-6)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {result && (
+        <Card>
+          <CardHeader>
+            <CardTitle>创建结果</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div className="p-4 bg-green-50 border border-green-200 rounded-md">
+                  <div className="flex items-center gap-2">
+                    <CheckCircle2 className="h-5 w-5 text-green-600" />
+                    <span className="font-semibold text-green-900">成功</span>
+                  </div>
+                  <p className="text-2xl font-bold text-green-700 mt-2">{result.created}</p>
+                </div>
+                <div className="p-4 bg-red-50 border border-red-200 rounded-md">
+                  <div className="flex items-center gap-2">
+                    <AlertCircle className="h-5 w-5 text-red-600" />
+                    <span className="font-semibold text-red-900">失败</span>
+                  </div>
+                  <p className="text-2xl font-bold text-red-700 mt-2">{result.failed}</p>
+                </div>
+              </div>
+
+              {result.errors.length > 0 && (
+                <div className="p-4 bg-yellow-50 border border-yellow-200 rounded-md">
+                  <h4 className="font-semibold text-yellow-900 mb-2">错误详情</h4>
+                  <ul className="text-sm text-yellow-800 space-y-1">
+                    {result.errors.map((error, index) => (
+                      <li key={index}>{error}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+    </div>
+  );
+}
