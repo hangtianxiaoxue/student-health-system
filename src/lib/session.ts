@@ -35,13 +35,16 @@ export async function getSession(request?: NextRequest): Promise<SessionUser | n
   if (request) {
     // 从 request.cookies 获取（用于 API 路由）
     sessionCookie = request.cookies.get(SESSION_COOKIE_NAME)?.value;
+    console.log('getSession - From request.cookies:', sessionCookie ? 'Found' : 'Not found');
   } else {
     // 从 cookies() 函数获取（用于服务器组件）
     const cookieStore = await cookies();
     sessionCookie = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+    console.log('getSession - From cookies():', sessionCookie ? 'Found' : 'Not found');
   }
   
   if (!sessionCookie) {
+    console.log('getSession - No session cookie');
     return null;
   }
   

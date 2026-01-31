@@ -6,7 +6,10 @@ export async function POST(request: NextRequest) {
   try {
     const user = await getSession(request);
     
+    console.log('API Query - Session check:', user ? `User: ${user.username}, Role: ${user.role}` : 'No session found');
+    
     if (!user) {
+      console.log('API Query - No session, returning 401');
       return NextResponse.json(
         { success: false, error: '请先登录' },
         { status: 401 }

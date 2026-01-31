@@ -90,9 +90,9 @@ export async function POST(request: NextRequest) {
     
     const response = NextResponse.json({ success: true, user: sessionUser });
     response.cookies.set(SESSION_COOKIE_NAME, encodedData, {
-      httpOnly: false, // 临时设为 false，用于调试
+      httpOnly: true, // 设置为 true，与 createSession 保持一致
       secure: false, // 开发环境需要设为 false
-      sameSite: 'lax', // 或者 'none'，如果需要跨站点
+      sameSite: 'lax',
       maxAge: SESSION_MAX_AGE,
       path: '/',
       domain: undefined, // 让浏览器自动设置

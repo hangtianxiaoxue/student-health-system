@@ -58,6 +58,8 @@ export default function LoginPage() {
     }
 
     try {
+      console.log('Login request:', { username, role: loginType, classId });
+      
       const response = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -72,6 +74,8 @@ export default function LoginPage() {
 
       const data = await response.json();
 
+      console.log('Login response:', { status: response.status, success: data.success, user: data.user });
+
       if (!response.ok || !data.success) {
         setError(data.error || '登录失败');
         return;
@@ -79,6 +83,17 @@ export default function LoginPage() {
 
       console.log('Login success, user:', data.user);
       setUser(data.user);
+      
+      // 等待一小段时间，确保 cookie 被正确设置
+      await new Promise(resolve => setTimeout(resolve, 100));
+      
+      // 检查登录状态
+      const checkResponse = await fetch('/api/auth/check', {
+        credentials: 'include',
+      });
+      const checkData = await checkResponse.json();
+      console.log('Auth check:', checkData);
+      
       router.push('/dashboard');
     } catch (err) {
       console.error('Login error:', err);
