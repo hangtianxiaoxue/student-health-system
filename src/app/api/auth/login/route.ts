@@ -44,8 +44,20 @@ export async function POST(request: NextRequest) {
     }
     
     // 对于班主任，验证班级
-    if (role === 'teacher' && user.classId) {
-      if (classId && user.classId !== classId) {
+    if (role === 'teacher') {
+      if (!user.classId) {
+        return NextResponse.json(
+          { success: false, error: '该账号未绑定班级' },
+          { status: 401 }
+        );
+      }
+      if (!classId) {
+        return NextResponse.json(
+          { success: false, error: '请选择班级' },
+          { status: 400 }
+        );
+      }
+      if (user.classId !== classId) {
         return NextResponse.json(
           { success: false, error: '班级不匹配' },
           { status: 401 }

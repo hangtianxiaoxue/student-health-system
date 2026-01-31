@@ -50,6 +50,13 @@ export default function LoginPage() {
     setError('');
     setIsLoading(true);
 
+    // 验证班主任登录时必须选择班级
+    if (loginType === 'teacher' && !classId) {
+      setError('请选择班级');
+      setIsLoading(false);
+      return;
+    }
+
     try {
       const response = await fetch('/api/auth/login', {
         method: 'POST',
