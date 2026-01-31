@@ -12,6 +12,7 @@ import AutoExportPage from './auto-export/page';
 import DataManagePage from './data-manage/page';
 import OfflinePage from './offline/page';
 import AdminTeachersPage from './admin/teachers/page';
+import StudentManagePage from './students/page';
 import { useAppStore } from '@/store/app';
 
 export default function DashboardPage() {
@@ -29,6 +30,8 @@ export default function DashboardPage() {
     switch (activeTab) {
       case 'overview':
         return <OverviewPage />;
+      case 'students':
+        return <StudentManagePage />;
       case 'records':
         return <HealthRecordsPage />;
       case 'query':

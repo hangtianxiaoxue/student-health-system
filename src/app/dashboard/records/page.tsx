@@ -14,11 +14,13 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { format } from 'date-fns';
 import { CalendarIcon, Search, Download, Edit, Save } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
+import { useAppStore } from '@/store/app';
 import { apiGet, apiPut } from '@/lib/api';
 
 export default function HealthRecordsPage() {
+  const user = useAppStore((state) => state.user);
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
-  const [selectedClass, setSelectedClass] = useState('all');
+  const [selectedClass, setSelectedClass] = useState(user?.role === 'teacher' ? user?.classId || '' : 'all');
   const [searchName, setSearchName] = useState('');
   const [loading, setLoading] = useState(false);
   const [records, setRecords] = useState<Record<string, any[]>>({
@@ -72,28 +74,39 @@ export default function HealthRecordsPage() {
       if (result.success) {
         const allRecords = result.data;
 
-        // 按检查类型分组
+        // 按检查类型分组并排序（异常记录在前）
         const groupedRecords: {
           morning: any[];
           noon: any[];
-          evening: any[];
+          evening: [];
         } = {
           morning: [],
           noon: [],
           evening: [],
         };
 
-        // 过滤并分组数据
+        // 过滤并分组数据，将异常记录排在前面
         allRecords.forEach((record: any) => {
           const checkType = record.checkType as 'morning' | 'noon' | 'evening';
+          const recordWithPriority = {
+            ...record,
+            isAbnormal: record.healthStatus !== 'normal', // 标记是否异常
+            priority: record.healthStatus !== 'normal' ? 0 : 1, // 异常的优先级为0，正常的优先级为1
+          };
+          
           if (checkType === 'morning') {
-            groupedRecords.morning.push(record);
+            groupedRecords.morning.push(recordWithPriority);
           } else if (checkType === 'noon') {
-            groupedRecords.noon.push(record);
+            groupedRecords.noon.push(recordWithPriority);
           } else if (checkType === 'evening') {
-            groupedRecords.evening.push(record);
+            groupedRecords.evening.push(recordWithPriority);
           }
         });
+
+        // 按优先级排序（异常记录在前）
+        groupedRecords.morning.sort((a, b) => a.priority - b.priority);
+        groupedRecords.noon.sort((a, b) => a.priority - b.priority);
+        groupedRecords.evening.sort((a, b) => a.priority - b.priority);
 
         setRecords(groupedRecords);
       }
@@ -248,26 +261,28 @@ export default function HealthRecordsPage() {
               </Popover>
             </div>
 
-            {/* 班级选择 */}
-            <div className="space-y-2">
-              <Label>选择班级</Label>
-              <Select value={selectedClass} onValueChange={setSelectedClass}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">全部班级</SelectItem>
-                  {classes.map((cls) => (
-                    <SelectItem key={cls.id} value={cls.id}>
-                      {cls.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+            {/* 班级选择 - 仅校医可见 */}
+            {user?.role === 'doctor' && (
+              <div className="space-y-2">
+                <Label>选择班级</Label>
+                <Select value={selectedClass} onValueChange={setSelectedClass}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">全部班级</SelectItem>
+                    {classes.map((cls) => (
+                      <SelectItem key={cls.id} value={cls.id}>
+                        {cls.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
 
             {/* 学生姓名搜索 */}
-            <div className="space-y-2 md:col-span-1 lg:col-span-1">
+            <div className={`space-y-2 ${user?.role === 'doctor' ? 'md:col-span-1 lg:col-span-1' : 'md:col-span-2 lg:col-span-2'}`}>
               <Label>学生姓名</Label>
               <div className="flex gap-2">
                 <Input
@@ -333,8 +348,13 @@ export default function HealthRecordsPage() {
                       </thead>
                       <tbody>
                         {records[type.value as keyof typeof records]?.map((record) => (
-                          <tr key={record.id} className="border-b hover:bg-muted/50">
-                            <td className="p-3">{record.classId}</td>
+                          <tr 
+                            key={record.id} 
+                            className={`border-b hover:bg-muted/50 ${
+                              record.isAbnormal ? 'bg-yellow-50 hover:bg-yellow-100' : ''
+                            }`}
+                          >
+                            <td className="p-3">{record.className || record.classId}</td>
                             <td className="p-3 font-medium">{record.studentName}</td>
                             <td className="p-3 hidden md:table-cell">{record.gender}</td>
                             <td className="p-3 text-center">
