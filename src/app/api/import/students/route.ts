@@ -143,30 +143,43 @@ export async function POST(request: NextRequest) {
     }
 
     // 提取所有班级信息（班级名称 -> grade）
-    const classInfoMap = new Map<string, string | null>();
+    const classInfoMap = new Map<string, { grade: string | null; classId: string }>();
     studentsToImport.forEach(student => {
       const className = student.classId;
       if (!classInfoMap.has(className)) {
         // 从班级名称中提取年级（如"二年级1班" -> "二年级"）
         const gradeMatch = className.match(/(一|二|三|四|五|六)年级/);
         const grade = gradeMatch ? gradeMatch[0] : null;
-        classInfoMap.set(className, grade);
+        classInfoMap.set(className, { grade, classId: '' });
       }
     });
 
     // 自动创建不存在的班级
     const createdClasses: Class[] = [];
-    for (const [className, grade] of classInfoMap.entries()) {
+    for (const [className, info] of classInfoMap.entries()) {
       const existingClass = await classManager.getClassByName(className);
       if (!existingClass) {
         const newClass = await classManager.createClass({
           id: `class_${uuidv4().replace(/-/g, '').substring(0, 16)}`, // 生成简短的唯一ID
           name: className,
-          grade: grade || '',
+          grade: info.grade || '',
         });
         createdClasses.push(newClass);
+        // 更新班级信息映射，使用正确的班级ID
+        classInfoMap.set(className, { grade: info.grade, classId: newClass.id });
+      } else {
+        // 班级已存在，使用现有班级ID
+        classInfoMap.set(className, { grade: info.grade, classId: existingClass.id });
       }
     }
+
+    // 更新学生的 classId 为正确的班级ID
+    studentsToImport.forEach(student => {
+      const classInfo = classInfoMap.get(student.classId);
+      if (classInfo && classInfo.classId) {
+        student.classId = classInfo.classId;
+      }
+    });
 
     // 批量创建学生
     const createdStudents = await studentManager.batchCreateStudents(studentsToImport);

@@ -21,6 +21,7 @@ export default function AdminTeachersPage() {
   const [teachers, setTeachers] = useState<Teacher[]>([]);
   const [loading, setLoading] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [fixing, setFixing] = useState(false);
   const [result, setResult] = useState<{ created: number; failed: number; results: any[]; errors: string[] } | null>(null);
 
   // 检查用户是否已登录
@@ -133,6 +134,32 @@ export default function AdminTeachersPage() {
     }
   };
 
+  const fixClassIds = async () => {
+    if (!confirm('确定要修复学生班级ID吗？此操作将把所有学生的班级名称转换为正确的班级ID。')) {
+      return;
+    }
+
+    setFixing(true);
+    try {
+      const response = await apiPost('/api/admin/fix-class-ids');
+      const data = await response.json();
+      
+      if (data.success) {
+        alert(`修复完成！共修复 ${data.fixedCount} 条学生数据`);
+        if (data.errors && data.errors.length > 0) {
+          console.error('修复错误:', data.errors);
+        }
+      } else {
+        alert('修复失败：' + (data.error || '请稍后重试'));
+      }
+    } catch (error) {
+      console.error('Fix class IDs error:', error);
+      alert('修复失败，请稍后重试');
+    } finally {
+      setFixing(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <Card>
@@ -154,8 +181,8 @@ export default function AdminTeachersPage() {
               </ul>
             </div>
 
-            <div className="flex gap-2">
-              <Button onClick={extractTeachers} disabled={loading || creating}>
+            <div className="flex gap-2 flex-wrap">
+              <Button onClick={extractTeachers} disabled={loading || creating || fixing}>
                 {loading ? (
                   <>
                     <Loader2 className="h-4 w-4 mr-2 animate-spin" />
@@ -170,7 +197,7 @@ export default function AdminTeachersPage() {
               </Button>
               <Button 
                 onClick={createTeachers} 
-                disabled={teachers.length === 0 || creating}
+                disabled={teachers.length === 0 || creating || fixing}
                 variant="default"
               >
                 {creating ? (
@@ -182,6 +209,22 @@ export default function AdminTeachersPage() {
                   <>
                     <CheckCircle2 className="h-4 w-4 mr-2" />
                     批量创建班主任账号 ({teachers.length})
+                  </>
+                )}
+              </Button>
+              <Button 
+                onClick={fixClassIds} 
+                disabled={fixing || loading || creating}
+                variant="outline"
+              >
+                {fixing ? (
+                  <>
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    修复中...
+                  </>
+                ) : (
+                  <>
+                    修复学生班级ID
                   </>
                 )}
               </Button>
