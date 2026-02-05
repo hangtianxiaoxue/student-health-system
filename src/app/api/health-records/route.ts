@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { healthRecordManager } from '@/storage/database';
 import { getSession, canAccessAllData, canAccessClass } from '@/lib/session';
+import { format } from 'date-fns';
 
 export async function GET(request: NextRequest) {
   try {
@@ -21,10 +22,10 @@ export async function GET(request: NextRequest) {
 
     let records = await healthRecordManager.getHealthRecords({ limit: 10000 });
 
-    // 过滤记录
+    // 过滤记录 - 使用 format 函数确保时区一致性
     if (date) {
       records = records.filter(r => {
-        const recordDate = new Date(r.date).toISOString().split('T')[0];
+        const recordDate = format(new Date(r.date), 'yyyy-MM-dd');
         return recordDate === date;
       });
     }

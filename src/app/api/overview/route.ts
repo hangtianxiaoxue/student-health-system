@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { studentManager, healthRecordManager, classManager } from '@/storage/database';
+import { studentManager, healthRecordManager, classManager, userManager } from '@/storage/database';
 import { getSession, canAccessAllData } from '@/lib/session';
 import { format } from 'date-fns';
 
@@ -53,7 +53,18 @@ export async function GET(request: NextRequest) {
       // 创建班级名称到班级的映射
       const classMap = new Map<string, typeof allClasses[0]>();
       allClasses.forEach(cls => {
-        classMap.set(cls.name, cls);
+        classMap.set(cls.id, cls);
+      });
+
+      // 获取所有班主任
+      const allTeachers = await userManager.getTeachers();
+      
+      // 创建班级 ID 到班主任的映射
+      const teacherByClass = new Map<string, typeof allTeachers[0]>();
+      allTeachers.forEach(teacher => {
+        if (teacher.classId) {
+          teacherByClass.set(teacher.classId, teacher);
+        }
       });
 
       // 获取所有班主任统计
@@ -70,10 +81,13 @@ export async function GET(request: NextRequest) {
         const classAbnormal = classRecords.filter(r => r.healthStatus === 'abnormal');
         const classLeave = classRecords.filter(r => r.healthStatus === 'leave');
         
+        // 获取该班级的班主任信息
+        const teacherInfo = teacherByClass.get(cls.id);
+        
         return {
           id: cls.id,
-          name: cls.name,
-          phone: '', // 可以从用户表获取
+          name: teacherInfo?.name || cls.name, // 如果没有班主任信息，使用班级名称
+          phone: teacherInfo?.phone || '', // 班主任电话
           studentCount: classStudents.length,
           todayAbnormal: classAbnormal.length,
           todayLeave: classLeave.length,
