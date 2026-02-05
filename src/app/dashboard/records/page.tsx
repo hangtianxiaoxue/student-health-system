@@ -35,6 +35,7 @@ interface StudentWithRecords {
   classId: string;
   guardianName: string;
   guardianPhone1: string;
+  headTeacherName: string;
   headTeacherPhone: string;
   morningRecord?: HealthRecord;
   noonRecord?: HealthRecord;
@@ -117,6 +118,7 @@ export default function HealthRecordsPage() {
           classId: student.classId,
           guardianName: student.guardianName,
           guardianPhone1: student.guardianPhone1,
+          headTeacherName: student.headTeacherName,
           headTeacherPhone: student.headTeacherPhone,
           morningRecord: studentRecords?.get('morning'),
           noonRecord: studentRecords?.get('noon'),
@@ -366,13 +368,14 @@ export default function HealthRecordsPage() {
               <table className="w-full">
                 <thead>
                   <tr className="border-b">
+                    <th className="text-left p-3 font-medium">班级</th>
                     <th className="text-left p-3 font-medium">学生姓名</th>
+                    <th className="text-left p-3 font-medium">班主任姓名</th>
                     <th className="text-left p-3 font-medium">晨检记录</th>
                     <th className="text-left p-3 font-medium">午检记录</th>
                     <th className="text-left p-3 font-medium">晚检记录</th>
                     <th className="text-left p-3 font-medium hidden md:table-cell">监护人</th>
                     <th className="text-left p-3 font-medium hidden md:table-cell">监护人电话</th>
-                    <th className="text-left p-3 font-medium hidden lg:table-cell">班主任电话</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -389,7 +392,9 @@ export default function HealthRecordsPage() {
                           hasAbnormalRecord ? 'bg-yellow-50 hover:bg-yellow-100' : ''
                         }`}
                       >
+                        <td className="p-3">{student.className}</td>
                         <td className="p-3 font-medium">{student.name}</td>
+                        <td className="p-3">{student.headTeacherName}</td>
                         <td className="p-3">
                           {getRecordCell(student.morningRecord, 'morning')}
                         </td>
@@ -401,7 +406,6 @@ export default function HealthRecordsPage() {
                         </td>
                         <td className="p-3 hidden md:table-cell">{student.guardianName}</td>
                         <td className="p-3 hidden md:table-cell">{student.guardianPhone1}</td>
-                        <td className="p-3 hidden lg:table-cell">{student.headTeacherPhone}</td>
                       </tr>
                     );
                   })}
