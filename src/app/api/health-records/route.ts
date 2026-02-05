@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { healthRecordManager } from '@/storage/database';
+import { healthRecordManager, classManager, studentManager } from '@/storage/database';
 import { getSession, canAccessAllData, canAccessClass } from '@/lib/session';
 import { format } from 'date-fns';
 
@@ -33,10 +33,26 @@ export async function GET(request: NextRequest) {
     if (classId && classId !== 'all') {
       // 校医可以查看所有班级，班主任可以查看所有班级（只读）
       if (user.role === 'doctor' || user.role === 'teacher') {
-        records = records.filter(r => {
-          const studentClass = (r as any).classId || (r as any).student?.classId;
-          return studentClass === classId;
+        // classId 可能是班级ID或班级名称，需要先判断
+        // 如果是班级ID，需要转换为班级名称
+        let className = classId;
+        try {
+          const classData = await classManager.getClassById(classId);
+          if (classData) {
+            className = classData.name;
+          }
+        } catch (error) {
+          // 如果获取班级失败，假设 classId 就是班级名称
+        }
+
+        // 获取该班级的所有学生
+        const classStudents = await studentManager.getStudents({
+          filters: { classId: className },
+          limit: 10000,
         });
+        const studentIds = new Set(classStudents.map(s => s.id));
+
+        records = records.filter(r => studentIds.has(r.studentId));
       } else {
         return NextResponse.json(
           { success: false, error: '权限不足' },
@@ -45,10 +61,20 @@ export async function GET(request: NextRequest) {
       }
     } else if (user.role === 'teacher') {
       // 班主任默认查看本班数据
-      records = records.filter(r => {
-        const studentClass = (r as any).classId || (r as any).student?.classId;
-        return studentClass === user.classId;
-      });
+      if (user.classId) {
+        const classData = await classManager.getClassById(user.classId);
+        if (classData) {
+          const className = classData.name;
+          const classStudents = await studentManager.getStudents({
+            filters: { classId: className },
+            limit: 10000,
+          });
+          const studentIds = new Set(classStudents.map(s => s.id));
+          records = records.filter(r => studentIds.has(r.studentId));
+        } else {
+          records = [];
+        }
+      }
     }
 
     if (checkType) {

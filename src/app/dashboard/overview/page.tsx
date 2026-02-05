@@ -85,7 +85,12 @@ export default function OverviewPage() {
     <div className="space-y-6">
       {/* 页面标题和刷新按钮 */}
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">系统概览</h1>
+        <div>
+          <h1 className="text-2xl font-bold">系统概览</h1>
+          <p className="text-sm text-muted-foreground mt-1">
+            数据日期: {new Date().toLocaleDateString('zh-CN')}
+          </p>
+        </div>
         <Button onClick={loadOverviewData} variant="outline" size="sm">
           <RefreshCw className={`h-4 w-4 mr-2 ${loading ? 'animate-spin' : ''}`} />
           刷新

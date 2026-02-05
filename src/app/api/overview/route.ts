@@ -72,11 +72,9 @@ export async function GET(request: NextRequest) {
         // 使用班级名称来匹配学生（因为学生表中的 classId 存储的是班级名称）
         const classStudents = allStudents.filter(s => s.classId === cls.name);
         
-        // 过滤今日记录
-        const classRecords = todayRecords.filter(r => {
-          const student = allStudents.find(s => s.id === r.studentId);
-          return student && student.classId === cls.name;
-        });
+        // 过滤今日记录 - 使用studentId直接匹配，避免重复查找
+        const classStudentIds = new Set(classStudents.map(s => s.id));
+        const classRecords = todayRecords.filter(r => classStudentIds.has(r.studentId));
         
         const classAbnormal = classRecords.filter(r => r.healthStatus === 'abnormal');
         const classLeave = classRecords.filter(r => r.healthStatus === 'leave');
@@ -88,6 +86,7 @@ export async function GET(request: NextRequest) {
           id: cls.id,
           name: teacherInfo?.name || cls.name, // 如果没有班主任信息，使用班级名称
           phone: teacherInfo?.phone || '', // 班主任电话
+          className: cls.name, // 班级名称，用于前端展示和匹配
           studentCount: classStudents.length,
           todayAbnormal: classAbnormal.length,
           todayLeave: classLeave.length,

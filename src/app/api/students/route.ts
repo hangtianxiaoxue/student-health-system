@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { studentManager } from '@/storage/database';
+import { studentManager, classManager } from '@/storage/database';
 import { getSession, canAccessAllData, canAccessClass } from '@/lib/session';
 
 export async function GET(request: NextRequest) {
@@ -31,7 +31,16 @@ export async function GET(request: NextRequest) {
       }
     } else if (user.role === 'teacher') {
       // 班主任默认查看本班学生
-      students = students.filter(s => s.classId === user.classId);
+      // 需要先通过班级ID获取班级名称，然后用班级名称匹配学生
+      if (user.classId) {
+        const classData = await classManager.getClassById(user.classId);
+        if (classData) {
+          students = students.filter(s => s.classId === classData.name);
+        } else {
+          // 如果找不到班级，返回空列表
+          students = [];
+        }
+      }
     }
 
     if (name) {
