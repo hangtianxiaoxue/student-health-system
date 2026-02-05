@@ -7,7 +7,6 @@ export async function POST(request: NextRequest) {
     const user = await getSession(request);
     
     console.log('API Query - Session check:', user ? `User: ${user.username}, Role: ${user.role}` : 'No session found');
-    console.log('API Query - Request body:', { startDate, endDate, classId, healthStatus });
     
     if (!user) {
       console.log('API Query - No session, returning 401');
@@ -19,6 +18,8 @@ export async function POST(request: NextRequest) {
 
     const body = await request.json();
     const { startDate, endDate, classId, healthStatus } = body;
+    
+    console.log('API Query - Request body:', { startDate, endDate, classId, healthStatus });
 
     const isDoctor = user.role === 'doctor';
 
