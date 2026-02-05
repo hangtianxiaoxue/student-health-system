@@ -10,6 +10,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { format } from 'date-fns';
 import { CalendarIcon, Search, Download } from 'lucide-react';
 import { apiGet, apiPost } from '@/lib/api';
+import * as XLSX from 'xlsx';
 
 export default function QueryPage() {
   const [startDate, setStartDate] = useState<Date | undefined>(undefined);
@@ -65,10 +66,76 @@ export default function QueryPage() {
 
   const handleExport = async () => {
     try {
-      console.log('Exporting query results...');
+      if (results.length === 0) {
+        alert('没有可导出的数据，请先查询');
+        return;
+      }
+
+      // 准备导出数据
+      const exportData = [
+        [
+          '日期',
+          '班级',
+          '学生姓名',
+          '监护人',
+          '联系电话',
+          '检查类型',
+          '健康状况',
+          '症状',
+          '处理情况',
+          '班主任姓名',
+          '班主任电话',
+        ],
+        ...results.map((result) => [
+          result.date,
+          result.className,
+          result.studentName,
+          result.guardianName,
+          result.guardianPhone,
+          result.checkType,
+          result.healthStatus,
+          result.symptoms,
+          result.disposition,
+          result.headTeacherName,
+          result.headTeacherPhone,
+        ]),
+      ];
+
+      // 创建工作表
+      const worksheet = XLSX.utils.aoa_to_sheet(exportData);
+
+      // 设置列宽
+      worksheet['!cols'] = [
+        { wch: 12 }, // 日期
+        { wch: 12 }, // 班级
+        { wch: 10 }, // 学生姓名
+        { wch: 12 }, // 监护人
+        { wch: 18 }, // 联系电话
+        { wch: 8 },  // 检查类型
+        { wch: 8 },  // 健康状况
+        { wch: 20 }, // 症状
+        { wch: 20 }, // 处理情况
+        { wch: 10 }, // 班主任姓名
+        { wch: 14 }, // 班主任电话
+      ];
+
+      // 创建工作簿
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, worksheet, '查询结果');
+
+      // 生成文件名
+      const dateStr = startDate ? format(startDate, 'yyyy-MM-dd') : '';
+      const dateEndStr = endDate ? format(endDate, 'yyyy-MM-dd') : '';
+      const fileName = `查询结果_${dateStr}_${dateEndStr}.xlsx`;
+
+      // 下载文件
+      XLSX.writeFile(workbook, fileName);
+
+      console.log('Export successful');
       alert('导出成功！');
     } catch (error) {
       console.error('Export failed:', error);
+      alert('导出失败，请稍后重试');
     }
   };
 
