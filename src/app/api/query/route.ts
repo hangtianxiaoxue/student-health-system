@@ -7,6 +7,7 @@ export async function POST(request: NextRequest) {
     const user = await getSession(request);
     
     console.log('API Query - Session check:', user ? `User: ${user.username}, Role: ${user.role}` : 'No session found');
+    console.log('API Query - Request body:', { startDate, endDate, classId, healthStatus });
     
     if (!user) {
       console.log('API Query - No session, returning 401');
@@ -45,10 +46,22 @@ export async function POST(request: NextRequest) {
     const allClasses = await classManager.getAllClasses();
 
     // 获取健康记录
-    const healthRecords = await healthRecordManager.getHealthRecords({});
+    const healthRecords = await healthRecordManager.getHealthRecords({
+      limit: 100000,
+    });
 
     // 过滤健康记录
     let filteredRecords = healthRecords;
+
+    // 按班级过滤
+    if (classId && classId !== 'all') {
+      const classStudentIds = students.map(s => s.id);
+      filteredRecords = filteredRecords.filter(record => classStudentIds.includes(record.studentId));
+    } else if (isDoctor) {
+      // 校医查询全部班级，需要确保有学生数据
+      const allStudentIds = students.map(s => s.id);
+      filteredRecords = filteredRecords.filter(record => allStudentIds.includes(record.studentId));
+    }
 
     // 按日期范围过滤
     if (startDate || endDate) {
@@ -66,54 +79,50 @@ export async function POST(request: NextRequest) {
 
     // 按健康状况过滤
     if (healthStatus && healthStatus !== 'all') {
-      const statusMap: Record<string, string> = {
-        '正常': 'normal',
-        '异常': 'abnormal',
-        'leave': 'leave',
-      };
-      const mappedStatus = statusMap[healthStatus] || healthStatus;
-      filteredRecords = filteredRecords.filter(record => record.healthStatus === mappedStatus);
-    }
-
-    // 按班级过滤（如果用户是班主任）
-    if (!isDoctor && user.classId) {
-      const classStudentIds = students.map(s => s.id);
-      filteredRecords = filteredRecords.filter(record => classStudentIds.includes(record.studentId));
+      filteredRecords = filteredRecords.filter(record => record.healthStatus === healthStatus);
     }
 
     // 组合数据
-    const results = filteredRecords.map(record => {
-      const student = students.find(s => s.id === record.studentId);
-      const classData = allClasses.find(c => c.id === student?.classId);
+    const results = filteredRecords
+      .map(record => {
+        const student = students.find(s => s.id === record.studentId);
+        
+        // 如果找不到学生，跳过这条记录
+        if (!student) {
+          return null;
+        }
+        
+        const classData = allClasses.find(c => c.id === student.classId);
 
-      const checkTypeMap: Record<string, string> = {
-        'morning': '晨检',
-        'noon': '午检',
-        'evening': '晚检',
-      };
+        const checkTypeMap: Record<string, string> = {
+          'morning': '晨检',
+          'noon': '午检',
+          'evening': '晚检',
+        };
 
-      const healthStatusMap: Record<string, string> = {
-        'normal': '正常',
-        'abnormal': '异常',
-        'leave': '事假',
-      };
+        const healthStatusMap: Record<string, string> = {
+          'normal': '正常',
+          'abnormal': '异常',
+          'leave': '事假',
+        };
 
-      return {
-        id: record.id,
-        date: new Date(record.date).toISOString().split('T')[0],
-        className: classData?.name || '未知班级',
-        studentName: student?.name || '未知学生',
-        guardianName: student?.guardianName || '',
-        guardianPhone: student?.guardianPhone1 || '',
-        address: student?.address || '',
-        headTeacherName: student?.headTeacherName || '',
-        headTeacherPhone: student?.headTeacherPhone || '',
-        checkType: checkTypeMap[record.checkType] || record.checkType,
-        healthStatus: healthStatusMap[record.healthStatus] || record.healthStatus,
-        symptoms: record.symptoms || '',
-        disposition: record.disposition || '',
-      };
-    });
+        return {
+          id: record.id,
+          date: new Date(record.date).toISOString().split('T')[0],
+          className: classData?.name || student.classId,
+          studentName: student.name,
+          guardianName: student.guardianName,
+          guardianPhone: student.guardianPhone1,
+          address: student.address,
+          headTeacherName: student.headTeacherName,
+          headTeacherPhone: student.headTeacherPhone,
+          checkType: checkTypeMap[record.checkType] || record.checkType,
+          healthStatus: healthStatusMap[record.healthStatus] || record.healthStatus,
+          symptoms: record.symptoms || '',
+          disposition: record.disposition || '',
+        };
+      })
+      .filter((item): item is NonNullable<typeof item> => item !== null);
 
     return NextResponse.json({
       success: true,
