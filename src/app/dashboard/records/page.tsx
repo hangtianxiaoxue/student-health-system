@@ -57,8 +57,13 @@ export default function HealthRecordsPage() {
 
   useEffect(() => {
     loadClasses();
-    loadStudentsAndRecords();
-  }, [selectedDate, selectedClass, searchName]);
+  }, []);
+
+  useEffect(() => {
+    if (classes.length > 0) {
+      loadStudentsAndRecords();
+    }
+  }, [selectedDate, selectedClass, searchName, classes]);
 
   const loadClasses = async () => {
     try {
@@ -487,22 +492,54 @@ export default function HealthRecordsPage() {
             {/* 批量填充按钮 - 仅校医可见 */}
             {user?.role === 'doctor' && (
               <div className="space-y-2">
-                <Label>&nbsp;</Label>
-                <Button
-                  onClick={() => bulkFillNormal('all')}
-                  disabled={bulkFilling || loading}
-                  className="w-full"
-                  variant="default"
-                >
-                  {bulkFilling ? (
-                    <>
-                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                      填充中...
-                    </>
-                  ) : (
-                    '一键全部填充'
-                  )}
-                </Button>
+                <Label>批量填充</Label>
+                <div className="flex gap-2">
+                  <Button
+                    onClick={() => bulkFillNormal('morning')}
+                    disabled={bulkFilling || loading}
+                    variant="outline"
+                    size="sm"
+                  >
+                    {bulkFilling ? (
+                      <>
+                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                        填充中...
+                      </>
+                    ) : (
+                      '晨检填充'
+                    )}
+                  </Button>
+                  <Button
+                    onClick={() => bulkFillNormal('noon')}
+                    disabled={bulkFilling || loading}
+                    variant="outline"
+                    size="sm"
+                  >
+                    {bulkFilling ? (
+                      <>
+                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                        填充中...
+                      </>
+                    ) : (
+                      '午检填充'
+                    )}
+                  </Button>
+                  <Button
+                    onClick={() => bulkFillNormal('evening')}
+                    disabled={bulkFilling || loading}
+                    variant="outline"
+                    size="sm"
+                  >
+                    {bulkFilling ? (
+                      <>
+                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                        填充中...
+                      </>
+                    ) : (
+                      '晚检填充'
+                    )}
+                  </Button>
+                </div>
               </div>
             )}
 

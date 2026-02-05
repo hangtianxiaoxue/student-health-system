@@ -74,9 +74,9 @@ export default function QueryPage() {
 
   const getHealthStatusBadge = (status: string) => {
     const statusConfig = {
-      正常: { className: 'bg-green-100 text-green-800' },
-      异常: { className: 'bg-red-100 text-red-800' },
-      事假: { className: 'bg-yellow-100 text-yellow-800' },
+      '正常': { className: 'bg-green-100 text-green-800' },
+      '异常': { className: 'bg-red-100 text-red-800' },
+      '事假': { className: 'bg-yellow-100 text-yellow-800' },
     };
     
     const config = statusConfig[status as keyof typeof statusConfig] || statusConfig['正常'];
@@ -164,8 +164,9 @@ export default function QueryPage() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">全部</SelectItem>
-                  <SelectItem value="正常">正常</SelectItem>
+                  <SelectItem value="normal">正常</SelectItem>
                   <SelectItem value="abnormal">异常</SelectItem>
+                  <SelectItem value="leave">事假</SelectItem>
                 </SelectContent>
               </Select>
             </div>
