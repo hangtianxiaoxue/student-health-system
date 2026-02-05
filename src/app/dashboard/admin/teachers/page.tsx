@@ -43,9 +43,59 @@ export default function AdminTeachersPage() {
     try {
       const response = await apiGet('/api/admin/extract-teachers');
       const data = await response.json();
-      
+
       if (data.success) {
-        setTeachers(data.data);
+        // 按年级排序：从低年级到高年级
+        const sortedTeachers = data.data.sort((a: Teacher, b: Teacher) => {
+          // 提取年级数字
+          const getGradeNumber = (className: string): number => {
+            // 匹配 "一年级"、"二年级"、"三年级" 等
+            const gradeMap: Record<string, number> = {
+              '一年级': 1,
+              '二年级': 2,
+              '三年级': 3,
+              '四年级': 4,
+              '五年级': 5,
+              '六年级': 6,
+              '七年级': 7,
+              '八年级': 8,
+              '九年级': 9,
+              '高一': 10,
+              '高二': 11,
+              '高三': 12,
+            };
+
+            for (const [gradeName, gradeNum] of Object.entries(gradeMap)) {
+              if (className.includes(gradeName)) {
+                return gradeNum;
+              }
+            }
+
+            // 如果匹配不到，尝试从班级名称中提取数字（例如 "1班"）
+            const match = className.match(/(\d+)班/);
+            return match ? parseInt(match[1]) : 0;
+          };
+
+          const gradeA = getGradeNumber(a.className);
+          const gradeB = getGradeNumber(b.className);
+
+          // 先按年级排序
+          if (gradeA !== gradeB) {
+            return gradeA - gradeB;
+          }
+
+          // 年级相同则按班号排序
+          const getClassNumber = (className: string): number => {
+            const match = className.match(/(\d+)班$/);
+            return match ? parseInt(match[1]) : 0;
+          };
+
+          const classNumA = getClassNumber(a.className);
+          const classNumB = getClassNumber(b.className);
+          return classNumA - classNumB;
+        });
+
+        setTeachers(sortedTeachers);
       } else {
         alert('提取失败：' + (data.error || '请稍后重试'));
       }
