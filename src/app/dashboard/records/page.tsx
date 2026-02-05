@@ -11,7 +11,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Textarea } from '@/components/ui/textarea';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { format } from 'date-fns';
-import { CalendarIcon, Search, Download, Edit, Save, Plus } from 'lucide-react';
+import { CalendarIcon, Search, Download, Edit, Save, Plus, CheckCircle2 } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 import { useAppStore } from '@/store/app';
 import { apiGet, apiPut, apiPost } from '@/lib/api';
@@ -194,6 +194,9 @@ export default function HealthRecordsPage() {
       } else if (editingRecord.healthStatus === 'normal' && editingRecord.notes) {
         // 正常时，可以保存备注到 disposition
         updateData.disposition = editingRecord.notes;
+      } else if (editingRecord.healthStatus === 'normal') {
+        // 正常且没有备注时，设置默认处置
+        updateData.disposition = '正常';
       }
 
       let response;
@@ -238,6 +241,52 @@ export default function HealthRecordsPage() {
     }
   };
 
+  // 快速设置为正常
+  const quickSetNormal = async (studentId: string, checkType: 'morning' | 'noon' | 'evening') => {
+    try {
+      const response = await apiPost('/api/health-records', {
+        studentId,
+        date: format(selectedDate, 'yyyy-MM-dd'),
+        checkType,
+        healthStatus: 'normal',
+        disposition: '正常',
+      });
+
+      const result = await response.json();
+
+      if (result.success) {
+        toast({
+          title: '设置成功',
+          description: '已设置为正常',
+        });
+        await loadStudentsAndRecords();
+      } else {
+        // 如果是重复记录错误，更新现有记录
+        if (result.error && result.error.includes('已存在')) {
+          // 尝试查找并更新现有记录
+          await loadStudentsAndRecords();
+          toast({
+            title: '更新成功',
+            description: '已更新为正常',
+          });
+        } else {
+          toast({
+            variant: 'destructive',
+            title: '设置失败',
+            description: result.error || '请稍后重试',
+          });
+        }
+      }
+    } catch (error) {
+      console.error('Quick set normal failed:', error);
+      toast({
+        variant: 'destructive',
+        title: '设置失败',
+        description: '请稍后重试',
+      });
+    }
+  };
+
   const getHealthStatusBadge = (status?: string) => {
     if (!status) return null;
     
@@ -263,6 +312,14 @@ export default function HealthRecordsPage() {
       return (
         <div className="flex items-center gap-2">
           <span className="text-muted-foreground text-sm">未检测</span>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => quickSetNormal(studentId!, checkType!)}
+            title="快速设置为正常"
+          >
+            <CheckCircle2 className="h-4 w-4 text-green-600" />
+          </Button>
           <Button
             variant="ghost"
             size="sm"

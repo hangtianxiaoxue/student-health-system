@@ -85,6 +85,44 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const { studentId, date, checkType, healthStatus, symptoms, disposition } = body;
 
+    // 检查是否已存在相同的记录
+    const existingRecords = await healthRecordManager.getHealthRecords({
+      filters: {
+        studentId,
+        checkType,
+      },
+    });
+
+    const existingRecord = existingRecords.find(r => {
+      const recordDate = new Date(r.date).toISOString().split('T')[0];
+      const targetDate = new Date(date).toISOString().split('T')[0];
+      return recordDate === targetDate;
+    });
+
+    if (existingRecord) {
+      // 如果记录已存在，更新它
+      const updatedRecord = await healthRecordManager.updateHealthRecord(existingRecord.id, {
+        healthStatus,
+        symptoms,
+        disposition,
+        checkedBy: user.id,
+      });
+
+      if (!updatedRecord) {
+        return NextResponse.json(
+          { success: false, error: '更新健康记录失败' },
+          { status: 500 }
+        );
+      }
+
+      return NextResponse.json({ 
+        success: true, 
+        data: updatedRecord,
+        message: '记录已存在，已更新'
+      });
+    }
+
+    // 创建新记录
     const record = await healthRecordManager.createHealthRecord({
       studentId,
       date: new Date(date),
