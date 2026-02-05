@@ -11,7 +11,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Textarea } from '@/components/ui/textarea';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { format } from 'date-fns';
-import { CalendarIcon, Search, Download, Edit, Save, Plus, CheckCircle2 } from 'lucide-react';
+import { CalendarIcon, Search, Download, Edit, Save, Plus, CheckCircle2, Loader2 } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 import { useAppStore } from '@/store/app';
 import { apiGet, apiPut, apiPost } from '@/lib/api';
@@ -48,6 +48,7 @@ export default function HealthRecordsPage() {
   const [selectedClass, setSelectedClass] = useState(user?.role === 'teacher' ? user?.classId || '' : 'all');
   const [searchName, setSearchName] = useState('');
   const [loading, setLoading] = useState(false);
+  const [bulkFilling, setBulkFilling] = useState(false);
   const [students, setStudents] = useState<StudentWithRecords[]>([]);
   const [classes, setClasses] = useState<any[]>([]);
   const [showEditDialog, setShowEditDialog] = useState(false);
@@ -287,6 +288,60 @@ export default function HealthRecordsPage() {
     }
   };
 
+  // 批量填充为正常
+  const bulkFillNormal = async (checkType: 'morning' | 'noon' | 'evening' | 'all') => {
+    if (!confirm('确定要将所有学生设置为正常吗？此操作将覆盖现有记录。')) {
+      return;
+    }
+
+    setBulkFilling(true);
+    try {
+      const dateStr = format(selectedDate, 'yyyy-MM-dd');
+      const checkTypes = checkType === 'all' ? ['morning', 'noon', 'evening'] : [checkType];
+
+      let totalSuccess = 0;
+      let totalUpdated = 0;
+
+      for (const type of checkTypes) {
+        const response = await apiPost('/api/health-records/bulk-fill', {
+          classId: selectedClass === 'all' ? 'all' : selectedClass,
+          date: dateStr,
+          checkType: type,
+        });
+
+        const result = await response.json();
+
+        if (result.success) {
+          totalSuccess += result.successCount;
+          totalUpdated += result.updatedCount;
+        } else {
+          toast({
+            variant: 'destructive',
+            title: '批量填充失败',
+            description: result.error || '请稍后重试',
+          });
+          return;
+        }
+      }
+
+      toast({
+        title: '批量填充成功',
+        description: `成功 ${totalSuccess} 条，更新 ${totalUpdated} 条`,
+      });
+
+      await loadStudentsAndRecords();
+    } catch (error) {
+      console.error('Bulk fill normal failed:', error);
+      toast({
+        variant: 'destructive',
+        title: '批量填充失败',
+        description: '请稍后重试',
+      });
+    } finally {
+      setBulkFilling(false);
+    }
+  };
+
   const getHealthStatusBadge = (status?: string) => {
     if (!status) return null;
     
@@ -312,14 +367,6 @@ export default function HealthRecordsPage() {
       return (
         <div className="flex items-center gap-2">
           <span className="text-muted-foreground text-sm">未检测</span>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => quickSetNormal(studentId!, checkType!)}
-            title="快速设置为正常"
-          >
-            <CheckCircle2 className="h-4 w-4 text-green-600" />
-          </Button>
           <Button
             variant="ghost"
             size="sm"
@@ -410,6 +457,28 @@ export default function HealthRecordsPage() {
                 </Button>
               </div>
             </div>
+
+            {/* 批量填充按钮 - 仅校医可见 */}
+            {user?.role === 'doctor' && (
+              <div className="space-y-2">
+                <Label>&nbsp;</Label>
+                <Button
+                  onClick={() => bulkFillNormal('all')}
+                  disabled={bulkFilling || loading}
+                  className="w-full"
+                  variant="default"
+                >
+                  {bulkFilling ? (
+                    <>
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                      填充中...
+                    </>
+                  ) : (
+                    '一键全部填充'
+                  )}
+                </Button>
+              </div>
+            )}
 
             {/* 导出按钮 */}
             <div className="space-y-2">
