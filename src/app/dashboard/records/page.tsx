@@ -342,6 +342,34 @@ export default function HealthRecordsPage() {
     }
   };
 
+  // 导出记录
+  const exportRecords = async () => {
+    try {
+      const dateStr = format(selectedDate, 'yyyy-MM-dd');
+      const classIdParam = selectedClass === 'all' ? '' : `classId=${selectedClass}`;
+      const url = `/api/health-records/export?date=${dateStr}${classIdParam ? `&${classIdParam}` : ''}`;
+      
+      // 创建下载链接
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `晨午晚检记录_${dateStr}.xlsx`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+
+      toast({
+        title: '导出成功',
+      });
+    } catch (error) {
+      console.error('Export failed:', error);
+      toast({
+        variant: 'destructive',
+        title: '导出失败',
+        description: '请稍后重试',
+      });
+    }
+  };
+
   const getHealthStatusBadge = (status?: string) => {
     if (!status) return null;
     
@@ -360,9 +388,7 @@ export default function HealthRecordsPage() {
     );
   };
 
-  const getRecordCell = (record?: HealthRecord, checkType?: 'morning' | 'noon' | 'evening') => {
-    const studentId = record?.studentId || editingRecord?.studentId;
-    
+  const getRecordCell = (record: HealthRecord | undefined, checkType: 'morning' | 'noon' | 'evening', studentId: string) => {
     if (!record) {
       return (
         <div className="flex items-center gap-2">
@@ -370,7 +396,7 @@ export default function HealthRecordsPage() {
           <Button
             variant="ghost"
             size="sm"
-            onClick={() => openCreateDialog(studentId!, checkType!)}
+            onClick={() => openCreateDialog(studentId, checkType)}
           >
             <Plus className="h-4 w-4" />
           </Button>
@@ -483,7 +509,7 @@ export default function HealthRecordsPage() {
             {/* 导出按钮 */}
             <div className="space-y-2">
               <Label>&nbsp;</Label>
-              <Button onClick={() => {}} className="w-full" disabled>
+              <Button onClick={exportRecords} className="w-full">
                 <Download className="h-4 w-4 mr-2" />
                 导出记录
               </Button>
@@ -536,13 +562,13 @@ export default function HealthRecordsPage() {
                         <td className="p-3">{student.className}</td>
                         <td className="p-3 font-medium">{student.name}</td>
                         <td className="p-3">
-                          {getRecordCell(student.morningRecord, 'morning')}
+                          {getRecordCell(student.morningRecord, 'morning', student.id)}
                         </td>
                         <td className="p-3">
-                          {getRecordCell(student.noonRecord, 'noon')}
+                          {getRecordCell(student.noonRecord, 'noon', student.id)}
                         </td>
                         <td className="p-3">
-                          {getRecordCell(student.eveningRecord, 'evening')}
+                          {getRecordCell(student.eveningRecord, 'evening', student.id)}
                         </td>
                         <td className="p-3">{student.guardianName}</td>
                         <td className="p-3">{student.guardianPhone1}</td>
