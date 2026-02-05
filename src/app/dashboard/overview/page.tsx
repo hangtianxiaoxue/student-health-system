@@ -85,100 +85,59 @@ export default function OverviewPage() {
     <div className="space-y-6">
       {/* 页面标题和刷新按钮 */}
       <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold">系统概览</h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            数据日期: {new Date().toLocaleDateString('zh-CN')}
-          </p>
-        </div>
+        <h1 className="text-2xl font-bold">系统概览</h1>
         <Button onClick={loadOverviewData} variant="outline" size="sm">
           <RefreshCw className={`h-4 w-4 mr-2 ${loading ? 'animate-spin' : ''}`} />
           刷新
         </Button>
       </div>
 
-      {/* 无数据提示 */}
-      {stats.totalStudents === 0 && (
-        <Card>
-          <CardContent className="p-8 text-center">
-            <Activity className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-            <h3 className="text-lg font-semibold mb-2">暂无数据</h3>
-            <p className="text-muted-foreground mb-4">
-              系统中还没有学生和健康记录数据
-            </p>
-            <div className="flex items-center justify-center gap-3">
-              <Button onClick={loadOverviewData} variant="outline">
-                <RefreshCw className="h-4 w-4 mr-2" />
-                重新加载
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
       {/* 统计卡片 */}
-      {stats.totalStudents > 0 && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <StatsCard
-            title="学生总数"
-            value={stats.totalStudents}
-            icon={<Users className="h-5 w-5" />}
-            color="blue"
-          />
-          <StatsCard
-            title="今日异常"
-            value={stats.todayAbnormal}
-            icon={<AlertTriangle className="h-5 w-5" />}
-            color="red"
-          />
-          <StatsCard
-            title="完成率"
-            value={`${stats.completionRate}%`}
-            icon={<CheckCircle className="h-5 w-5" />}
-            color="green"
-          />
-          <StatsCard
-            title="班级总数"
-            value={stats.totalClasses}
-            icon={<Building2 className="h-5 w-5" />}
-            color="purple"
-          />
-        </div>
-      )}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <StatsCard
+          title="学生总数"
+          value={stats.totalStudents}
+          icon={<Users className="h-5 w-5" />}
+          color="blue"
+        />
+        <StatsCard
+          title="今日异常"
+          value={stats.todayAbnormal}
+          icon={<AlertTriangle className="h-5 w-5" />}
+          color="red"
+        />
+        <StatsCard
+          title="完成率"
+          value={`${stats.completionRate}%`}
+          icon={<CheckCircle className="h-5 w-5" />}
+          color="green"
+        />
+        <StatsCard
+          title="班级总数"
+          value={stats.totalClasses}
+          icon={<Building2 className="h-5 w-5" />}
+          color="purple"
+        />
+      </div>
 
       {/* 班主任信息卡片 */}
-      {stats.totalStudents > 0 && (
-        <div>
-          <h2 className="text-lg font-semibold mb-4">班主任信息</h2>
-          {teachers.length === 0 ? (
-            <Card>
-              <CardContent className="p-8 text-center">
-                <p className="text-muted-foreground mb-4">暂无班主任数据</p>
-                <Button onClick={loadOverviewData} variant="outline">
-                  <RefreshCw className="h-4 w-4 mr-2" />
-                  重新加载
-                </Button>
-              </CardContent>
-            </Card>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {teachers.map((teacher) => (
-                <TeacherCard key={teacher.id} teacher={teacher} />
-              ))}
-            </div>
-          )}
+      <div>
+        <h2 className="text-lg font-semibold mb-4">班主任信息</h2>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {teachers.map((teacher) => (
+            <TeacherCard key={teacher.id} teacher={teacher} />
+          ))}
         </div>
-      )}
+      </div>
 
       {/* 今日检查情况表格 */}
-      {stats.totalStudents > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle>今日检查情况</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="overflow-x-auto">
-              <table className="w-full">
+      <Card>
+        <CardHeader>
+          <CardTitle>今日检查情况</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="overflow-x-auto">
+            <table className="w-full">
               <thead>
                 <tr className="border-b">
                   <th className="text-left p-2 font-medium">班级</th>
@@ -221,15 +180,13 @@ export default function OverviewPage() {
           </div>
         </CardContent>
       </Card>
-      )}
 
       {/* 系统提醒 */}
-      {stats.totalStudents > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle>系统提醒</CardTitle>
-          </CardHeader>
-          <CardContent>
+      <Card>
+        <CardHeader>
+          <CardTitle>系统提醒</CardTitle>
+        </CardHeader>
+        <CardContent>
           <div className="space-y-2">
             {stats.todayAbnormal > 0 ? (
               <div className="flex items-start gap-2 p-3 bg-yellow-50 border border-yellow-200 rounded-md">
@@ -263,7 +220,6 @@ export default function OverviewPage() {
           </div>
         </CardContent>
       </Card>
-      )}
     </div>
   );
 }

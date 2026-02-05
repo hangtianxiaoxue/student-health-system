@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { studentManager, healthRecordManager, classManager, userManager } from '@/storage/database';
+import { studentManager, healthRecordManager, classManager } from '@/storage/database';
 import { getSession, canAccessAllData } from '@/lib/session';
 import { format } from 'date-fns';
 
@@ -50,49 +50,50 @@ export async function GET(request: NextRequest) {
         totalTeachers: 0, // 从用户表统计
       };
 
-      // 创建班级名称到班级的映射
-      const classMap = new Map<string, typeof allClasses[0]>();
-      allClasses.forEach(cls => {
-        classMap.set(cls.id, cls);
-      });
+      // 获取所有班主任统计
+      // 按班级名称分组统计
+      const classStats = new Map<string, {
+        className: string;
+        studentIds: Set<string>;
+        teacherName: string;
+        teacherPhone: string;
+      }>();
 
-      // 获取所有班主任
-      const allTeachers = await userManager.getTeachers();
-      
-      // 创建班级 ID 到班主任的映射
-      const teacherByClass = new Map<string, typeof allTeachers[0]>();
-      allTeachers.forEach(teacher => {
-        if (teacher.classId) {
-          teacherByClass.set(teacher.classId, teacher);
+      allClasses.forEach(cls => {
+        const classStudents = allStudents.filter(s => s.classId === cls.name);
+        
+        if (classStudents.length > 0) {
+          // 从学生表中获取班主任信息（所有学生的班主任信息应该一致）
+          const firstStudent = classStudents[0];
+          classStats.set(cls.name, {
+            className: cls.name,
+            studentIds: new Set(classStudents.map(s => s.id)),
+            teacherName: firstStudent.headTeacherName,
+            teacherPhone: firstStudent.headTeacherPhone,
+          });
         }
       });
 
-      // 获取所有班主任统计
-      teachers = allClasses.map(cls => {
-        // 使用班级名称来匹配学生（因为学生表中的 classId 存储的是班级名称）
-        const classStudents = allStudents.filter(s => s.classId === cls.name);
+      teachers = Array.from(classStats.values()).map((stat, index) => {
+        const studentIds = stat.studentIds;
         
-        // 过滤今日记录 - 使用studentId直接匹配，避免重复查找
-        const classStudentIds = new Set(classStudents.map(s => s.id));
-        const classRecords = todayRecords.filter(r => classStudentIds.has(r.studentId));
+        // 过滤今日记录 - 使用studentId直接匹配
+        const classRecords = todayRecords.filter(r => studentIds.has(r.studentId));
         
         const classAbnormal = classRecords.filter(r => r.healthStatus === 'abnormal');
         const classLeave = classRecords.filter(r => r.healthStatus === 'leave');
         
-        // 获取该班级的班主任信息
-        const teacherInfo = teacherByClass.get(cls.id);
-        
         return {
-          id: cls.id,
-          name: teacherInfo?.name || cls.name, // 如果没有班主任信息，使用班级名称
-          phone: teacherInfo?.phone || '', // 班主任电话
-          className: cls.name, // 班级名称，用于前端展示和匹配
-          studentCount: classStudents.length,
-          todayAbnormal: classAbnormal.length,
-          todayLeave: classLeave.length,
-          completionRate: classStudents.length > 0
-            ? Math.round((classRecords.length / (classStudents.length * 3)) * 100)
-            : 0,
+          id: `class_${index}`,
+          name: stat.teacherName, // 班主任姓名，来自学生表
+          phone: stat.teacherPhone, // 班主任电话，来自学生表
+          className: stat.className, // 班级名称
+          studentCount: studentIds.size, // 学生人数
+          todayAbnormal: classAbnormal.length, // 今日异常人数，来自健康记录
+          todayLeave: classLeave.length, // 今日事假人数，来自健康记录
+          completionRate: studentIds.size > 0
+            ? Math.round((classRecords.length / (studentIds.size * 3)) * 100)
+            : 0, // 完成率，来自健康记录
         };
       });
 
