@@ -177,10 +177,23 @@ export default function HealthRecordsPage() {
       };
 
       if (editingRecord.healthStatus === 'abnormal') {
-        updateData.symptoms = editingRecord.notes;
-        updateData.disposition = '请就医';
+        // 异常时，症状和处置状况都是必填的
+        if (!editingRecord.symptoms || !editingRecord.disposition) {
+          toast({
+            variant: 'destructive',
+            title: '验证失败',
+            description: '异常记录必须填写症状和处置状况',
+          });
+          return;
+        }
+        updateData.symptoms = editingRecord.symptoms;
+        updateData.disposition = editingRecord.disposition;
       } else if (editingRecord.healthStatus === 'leave') {
+        // 事假时，只需要设置处置状况
         updateData.disposition = '事假';
+      } else if (editingRecord.healthStatus === 'normal' && editingRecord.notes) {
+        // 正常时，可以保存备注到 disposition
+        updateData.disposition = editingRecord.notes;
       }
 
       let response;
@@ -467,20 +480,33 @@ export default function HealthRecordsPage() {
               </div>
 
               {editingRecord.healthStatus === 'abnormal' && (
-                <div>
-                  <Label>症状描述 *</Label>
-                  <Textarea
-                    value={editingRecord.notes || editingRecord.symptoms || ''}
-                    onChange={(e) =>
-                      setEditingRecord({ ...editingRecord, notes: e.target.value })
-                    }
-                    placeholder="请输入症状描述和处置措施"
-                    required
-                  />
-                </div>
+                <>
+                  <div>
+                    <Label>症状 *</Label>
+                    <Textarea
+                      value={editingRecord.symptoms || ''}
+                      onChange={(e) =>
+                        setEditingRecord({ ...editingRecord, symptoms: e.target.value })
+                      }
+                      placeholder="请输入症状描述"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <Label>处置状况 *</Label>
+                    <Textarea
+                      value={editingRecord.disposition || ''}
+                      onChange={(e) =>
+                        setEditingRecord({ ...editingRecord, disposition: e.target.value })
+                      }
+                      placeholder="请输入处置状况"
+                      required
+                    />
+                  </div>
+                </>
               )}
 
-              {editingRecord.healthStatus !== 'abnormal' && (
+              {editingRecord.healthStatus === 'normal' && (
                 <div>
                   <Label>备注</Label>
                   <Textarea
