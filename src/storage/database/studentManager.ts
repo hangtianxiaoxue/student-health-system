@@ -144,6 +144,13 @@ export class StudentManager {
       .where(eq(students.classId, classId));
     return result.length;
   }
+
+  async deleteAllStudents(): Promise<number> {
+    const db = await getDb();
+    // 先删除所有学生的数据
+    const result = await db.delete(students);
+    return result.rowCount ?? 0;
+  }
 }
 
 export const studentManager = new StudentManager();
