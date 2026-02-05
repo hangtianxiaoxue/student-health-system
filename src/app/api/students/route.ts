@@ -5,7 +5,7 @@ import { getSession, canAccessAllData, canAccessClass } from '@/lib/session';
 export async function GET(request: NextRequest) {
   try {
     const user = await getSession();
-    
+
     if (!user) {
       return NextResponse.json(
         { success: false, error: '未登录' },
@@ -20,15 +20,17 @@ export async function GET(request: NextRequest) {
     let students = await studentManager.getStudents({ limit: 10000 });
 
     if (classId && classId !== 'all') {
-      if (!canAccessClass(user, classId)) {
+      // 校医可以查看所有班级，班主任可以查看所有班级（只读）
+      if (user.role === 'doctor' || user.role === 'teacher') {
+        students = students.filter(s => s.classId === classId);
+      } else {
         return NextResponse.json(
           { success: false, error: '权限不足' },
           { status: 403 }
         );
       }
-      students = students.filter(s => s.classId === classId);
-    } else if (!canAccessAllData(user)) {
-      // 班主任只能查看本班学生
+    } else if (user.role === 'teacher') {
+      // 班主任默认查看本班学生
       students = students.filter(s => s.classId === user.classId);
     }
 
