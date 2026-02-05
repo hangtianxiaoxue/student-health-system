@@ -33,7 +33,8 @@ export async function GET(request: NextRequest) {
       });
 
       // 今日异常记录
-      const todayAbnormal = todayRecords.filter(r => r.healthStatus !== 'normal');
+      const todayAbnormal = todayRecords.filter(r => r.healthStatus === 'abnormal');
+      const todayLeave = todayRecords.filter(r => r.healthStatus === 'leave');
 
       // 检查完成率
       const completionRate = allStudents.length > 0 
@@ -43,6 +44,7 @@ export async function GET(request: NextRequest) {
       stats = {
         totalStudents: allStudents.length,
         todayAbnormal: todayAbnormal.length,
+        todayLeave: todayLeave.length,
         completionRate: Math.min(completionRate, 100),
         totalClasses: allClasses.length,
         totalTeachers: 0, // 从用户表统计
@@ -65,7 +67,8 @@ export async function GET(request: NextRequest) {
           return student && student.classId === cls.name;
         });
         
-        const classAbnormal = classRecords.filter(r => r.healthStatus !== 'normal');
+        const classAbnormal = classRecords.filter(r => r.healthStatus === 'abnormal');
+        const classLeave = classRecords.filter(r => r.healthStatus === 'leave');
         
         return {
           id: cls.id,
@@ -73,6 +76,7 @@ export async function GET(request: NextRequest) {
           phone: '', // 可以从用户表获取
           studentCount: classStudents.length,
           todayAbnormal: classAbnormal.length,
+          todayLeave: classLeave.length,
           completionRate: classStudents.length > 0
             ? Math.round((classRecords.length / (classStudents.length * 3)) * 100)
             : 0,
@@ -118,7 +122,8 @@ export async function GET(request: NextRequest) {
       });
 
       // 今日异常记录
-      const todayAbnormal = todayRecords.filter(r => r.healthStatus !== 'normal');
+      const todayAbnormal = todayRecords.filter(r => r.healthStatus === 'abnormal');
+      const todayLeave = todayRecords.filter(r => r.healthStatus === 'leave');
 
       // 检查完成率
       const completionRate = classStudents.length > 0
@@ -128,6 +133,7 @@ export async function GET(request: NextRequest) {
       stats = {
         totalStudents: classStudents.length,
         todayAbnormal: todayAbnormal.length,
+        todayLeave: todayLeave.length,
         completionRate: Math.min(completionRate, 100),
         totalClasses: 1,
         totalTeachers: 0,
@@ -142,6 +148,7 @@ export async function GET(request: NextRequest) {
         className: classData.name,
         studentCount: classStudents.length,
         todayAbnormal: todayAbnormal.length,
+        todayLeave: todayLeave.length,
         completionRate: Math.min(completionRate, 100),
       }];
     }

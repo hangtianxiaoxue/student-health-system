@@ -34,6 +34,7 @@ export default function OverviewPage() {
     phone: string;
     studentCount: number;
     todayAbnormal: number;
+    todayLeave: number;
     completionRate: number;
   }>>([]);
 
@@ -143,9 +144,8 @@ export default function OverviewPage() {
                   <th className="text-left p-2 font-medium">班主任</th>
                   <th className="text-left p-2 font-medium hidden md:table-cell">班主任电话</th>
                   <th className="text-center p-2 font-medium">学生人数</th>
-                  <th className="text-center p-2 font-medium">晨检异常</th>
-                  <th className="text-center p-2 font-medium">午检异常</th>
-                  <th className="text-center p-2 font-medium hidden lg:table-cell">晚检异常</th>
+                  <th className="text-center p-2 font-medium">今日异常</th>
+                  <th className="text-center p-2 font-medium">今日事假</th>
                   <th className="text-center p-2 font-medium">完成率</th>
                   <th className="text-center p-2 font-medium">操作</th>
                 </tr>
@@ -158,12 +158,15 @@ export default function OverviewPage() {
                     <td className="p-2 hidden md:table-cell">{teacher.phone}</td>
                     <td className="p-2 text-center">{teacher.studentCount}</td>
                     <td className="p-2 text-center">
-                      <span className={teacher.todayAbnormal > 0 ? 'text-red-600' : 'text-green-600'}>
+                      <span className={teacher.todayAbnormal > 0 ? 'text-red-600 font-medium' : 'text-green-600'}>
                         {teacher.todayAbnormal}
                       </span>
                     </td>
-                    <td className="p-2 text-center">0</td>
-                    <td className="p-2 text-center hidden lg:table-cell">0</td>
+                    <td className="p-2 text-center">
+                      <span className={teacher.todayLeave > 0 ? 'text-yellow-600 font-medium' : 'text-green-600'}>
+                        {teacher.todayLeave}
+                      </span>
+                    </td>
                     <td className="p-2 text-center">{teacher.completionRate}%</td>
                     <td className="p-2 text-center">
                       <Button variant="ghost" size="sm">
@@ -259,6 +262,7 @@ interface TeacherCardProps {
     phone: string;
     studentCount: number;
     todayAbnormal: number;
+    todayLeave: number;
     completionRate: number;
   };
 }
@@ -297,6 +301,13 @@ function TeacherCard({ teacher }: TeacherCardProps) {
             <span className="text-muted-foreground">今日异常</span>
             <span className={`font-medium ${teacher.todayAbnormal > 0 ? 'text-red-600' : 'text-green-600'}`}>
               {teacher.todayAbnormal}
+            </span>
+          </div>
+
+          <div className="flex items-center justify-between text-sm">
+            <span className="text-muted-foreground">今日事假</span>
+            <span className={`font-medium ${teacher.todayLeave > 0 ? 'text-yellow-600' : 'text-green-600'}`}>
+              {teacher.todayLeave}
             </span>
           </div>
           
