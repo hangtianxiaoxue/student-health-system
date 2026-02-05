@@ -319,28 +319,28 @@ export default function HealthRecordsPage() {
               </Popover>
             </div>
 
-            {/* 班级选择 - 仅校医可见 */}
-            {user?.role === 'doctor' && (
-              <div className="space-y-2">
-                <Label>选择班级</Label>
-                <Select value={selectedClass} onValueChange={setSelectedClass}>
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
+            {/* 班级选择 */}
+            <div className="space-y-2">
+              <Label>选择班级</Label>
+              <Select value={selectedClass} onValueChange={setSelectedClass}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {user?.role === 'doctor' && (
                     <SelectItem value="all">全部班级</SelectItem>
-                    {classes.map((cls) => (
-                      <SelectItem key={cls.id} value={cls.id}>
-                        {cls.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            )}
+                  )}
+                  {classes.map((cls) => (
+                    <SelectItem key={cls.id} value={cls.id}>
+                      {cls.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
 
             {/* 学生姓名搜索 */}
-            <div className={`space-y-2 ${user?.role === 'doctor' ? '' : 'md:col-span-2 lg:col-span-2'}`}>
+            <div className="space-y-2 md:col-span-2 lg:col-span-2">
               <Label>学生姓名</Label>
               <div className="flex gap-2">
                 <Input
