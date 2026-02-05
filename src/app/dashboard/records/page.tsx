@@ -248,7 +248,8 @@ export default function HealthRecordsPage() {
     
     if (!record) {
       return (
-        <div className="flex items-center justify-center">
+        <div className="flex items-center gap-2">
+          <span className="text-muted-foreground text-sm">未检测</span>
           <Button
             variant="ghost"
             size="sm"
@@ -370,12 +371,13 @@ export default function HealthRecordsPage() {
                   <tr className="border-b">
                     <th className="text-left p-3 font-medium">班级</th>
                     <th className="text-left p-3 font-medium">学生姓名</th>
-                    <th className="text-left p-3 font-medium">班主任姓名</th>
                     <th className="text-left p-3 font-medium">晨检记录</th>
                     <th className="text-left p-3 font-medium">午检记录</th>
                     <th className="text-left p-3 font-medium">晚检记录</th>
-                    <th className="text-left p-3 font-medium hidden md:table-cell">监护人</th>
-                    <th className="text-left p-3 font-medium hidden md:table-cell">监护人电话</th>
+                    <th className="text-left p-3 font-medium">监护人</th>
+                    <th className="text-left p-3 font-medium">监护人电话</th>
+                    <th className="text-left p-3 font-medium">班主任姓名</th>
+                    <th className="text-left p-3 font-medium">班主任电话</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -394,7 +396,6 @@ export default function HealthRecordsPage() {
                       >
                         <td className="p-3">{student.className}</td>
                         <td className="p-3 font-medium">{student.name}</td>
-                        <td className="p-3">{student.headTeacherName}</td>
                         <td className="p-3">
                           {getRecordCell(student.morningRecord, 'morning')}
                         </td>
@@ -404,8 +405,10 @@ export default function HealthRecordsPage() {
                         <td className="p-3">
                           {getRecordCell(student.eveningRecord, 'evening')}
                         </td>
-                        <td className="p-3 hidden md:table-cell">{student.guardianName}</td>
-                        <td className="p-3 hidden md:table-cell">{student.guardianPhone1}</td>
+                        <td className="p-3">{student.guardianName}</td>
+                        <td className="p-3">{student.guardianPhone1}</td>
+                        <td className="p-3">{student.headTeacherName}</td>
+                        <td className="p-3">{student.headTeacherPhone}</td>
                       </tr>
                     );
                   })}
