@@ -10,8 +10,9 @@ export async function POST(request: NextRequest) {
     console.log('Import students - Starting import process');
     
     // 调试信息：打印所有 cookies
-    console.log('Import students - All cookies:', Object.fromEntries(request.cookies.entries()));
-    console.log('Import students - Session cookie value:', request.cookies.get('session')?.value);
+    const allCookies = request.cookies.getAll();
+    console.log('Import students - All cookies:', allCookies.map(c => ({ name: c.name, value: c.value.substring(0, 20) + '...' })));
+    console.log('Import students - Session cookie exists:', !!request.cookies.get('session'));
     
     const user = await getSession(request);
     
