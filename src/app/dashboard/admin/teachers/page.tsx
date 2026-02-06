@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useAppStore } from '@/store/app';
 import { Users, Plus, CheckCircle2, AlertCircle, Loader2, Edit } from 'lucide-react';
 import { apiGet, apiPost } from '@/lib/api';
@@ -32,8 +33,9 @@ export default function AdminTeachersPage() {
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [editName, setEditName] = useState('');
   const [editPhone, setEditPhone] = useState('');
-  const [editClassName, setEditClassName] = useState('');
+  const [editClassId, setEditClassId] = useState('');
   const [saving, setSaving] = useState(false);
+  const [allClasses, setAllClasses] = useState<Array<{ id: string; name: string }>>([]);
 
   // 检查用户是否已登录
   useEffect(() => {
@@ -179,28 +181,54 @@ export default function AdminTeachersPage() {
     setEditingTeacher(teacher);
     setEditName(teacher.name);
     setEditPhone(teacher.phone);
-    setEditClassName(teacher.className);
+    setEditClassId(teacher.classId);
     setEditDialogOpen(true);
   };
+
+  // 加载班级列表
+  useEffect(() => {
+    const loadClasses = async () => {
+      try {
+        const response = await fetch('/api/classes');
+        const data = await response.json();
+        if (data.success) {
+          setAllClasses(data.data || []);
+        }
+      } catch (error) {
+        console.error('Load classes error:', error);
+      }
+    };
+    loadClasses();
+  }, []);
 
   const saveTeacher = async () => {
     if (!editingTeacher) return;
 
-    if (!editName.trim() || !editPhone.trim() || !editClassName.trim()) {
+    if (!editName.trim() || !editPhone.trim() || !editClassId) {
       alert('请填写完整信息');
       return;
     }
 
     setSaving(true);
     try {
+      // 查找选择的班级
+      const targetClass = allClasses.find(c => c.id === editClassId);
+
+      if (!targetClass) {
+        alert('班级不存在');
+        setSaving(false);
+        return;
+      }
+
       const response = await apiPost('/api/admin/update-teacher', {
         oldName: editingTeacher.name,
         oldPhone: editingTeacher.phone,
+        oldClassId: editingTeacher.classId,
         newInfo: {
           name: editName.trim(),
           phone: editPhone.trim(),
-          className: editClassName.trim(),
-          classId: editingTeacher.classId,
+          className: targetClass.name,
+          classId: targetClass.id,
         },
       });
       const data = await response.json();
@@ -425,13 +453,19 @@ export default function AdminTeachersPage() {
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="edit-className">班级</Label>
-              <Input
-                id="edit-className"
-                value={editClassName}
-                onChange={(e) => setEditClassName(e.target.value)}
-                placeholder="请输入班级名称"
-              />
+              <Label htmlFor="edit-class">班级</Label>
+              <Select value={editClassId} onValueChange={setEditClassId}>
+                <SelectTrigger id="edit-class">
+                  <SelectValue placeholder="请选择班级" />
+                </SelectTrigger>
+                <SelectContent>
+                  {allClasses.map((cls) => (
+                    <SelectItem key={cls.id} value={cls.id}>
+                      {cls.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           </div>
           <DialogFooter>
