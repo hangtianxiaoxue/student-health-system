@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Plus, Trash2, Power, CalendarIcon, X, CheckCircle2 } from 'lucide-react';
+import { Plus, Trash2, Power, CalendarIcon, X, CheckCircle2, Play, Clock } from 'lucide-react';
 import { format } from 'date-fns';
 import { toast } from 'sonner';
 
@@ -40,6 +40,7 @@ export default function AutoFillPage() {
     status: 'active',
   });
   const [classes, setClasses] = useState<Array<{ id: string; name: string }>>([]);
+  const [triggering, setTriggering] = useState(false);
 
   useEffect(() => {
     loadRules();
@@ -169,8 +170,55 @@ export default function AutoFillPage() {
     }
   };
 
+  const handleTriggerFill = async (ruleId: string, checkType: 'morning' | 'noon' | 'evening') => {
+    setTriggering(true);
+    try {
+      const response = await fetch('/api/auto-fill/trigger', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          ruleId,
+          checkType,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (data.success) {
+        toast.success(`触发成功：${data.message}`);
+        if (data.results && data.results.length > 0) {
+          data.results.forEach((result: any) => {
+            toast.info(`规则 "${result.ruleName}": ${result.message}`);
+          });
+        }
+      } else {
+        toast.error(data.error || '触发失败');
+      }
+    } catch (error) {
+      console.error('Trigger fill error:', error);
+      toast.error('触发失败，请稍后重试');
+    } finally {
+      setTriggering(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
+      {/* 说明卡片 */}
+      <Card>
+        <CardContent className="p-6 bg-blue-50 border-blue-200">
+          <h3 className="font-semibold text-blue-900 mb-2">定时任务说明</h3>
+          <ul className="text-sm text-blue-800 space-y-1">
+            <li>• 系统会自动根据规则配置的时间（晨检/午检/晚检）执行自动填充</li>
+            <li>• 定时任务在系统概览页面加载时自动启动</li>
+            <li>• 每分钟检查一次是否有规则需要执行（时间误差±5分钟内）</li>
+            <li>• 可以点击每个时间旁的播放按钮手动触发填充</li>
+            <li>• 自动填充只会覆盖之前自动填充的记录，不会覆盖手动填写的记录</li>
+          </ul>
+        </CardContent>
+      </Card>
+
       <Card>
         <CardHeader>
           <CardTitle>自动填充规则</CardTitle>
@@ -428,17 +476,56 @@ export default function AutoFillPage() {
                     </div>
                   </div>
                   <div className="grid grid-cols-3 gap-4 text-sm">
-                    <div>
-                      <span className="text-muted-foreground">晨检:</span>
-                      <span className="ml-2">{rule.morningTime}</span>
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <span className="text-muted-foreground">晨检:</span>
+                        <span className="ml-2">{rule.morningTime}</span>
+                      </div>
+                      {rule.status === 'active' && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => handleTriggerFill(rule.id!, 'morning')}
+                          disabled={triggering}
+                          title="立即执行晨检填充"
+                        >
+                          <Play className="h-3 w-3" />
+                        </Button>
+                      )}
                     </div>
-                    <div>
-                      <span className="text-muted-foreground">午检:</span>
-                      <span className="ml-2">{rule.noonTime}</span>
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <span className="text-muted-foreground">午检:</span>
+                        <span className="ml-2">{rule.noonTime}</span>
+                      </div>
+                      {rule.status === 'active' && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => handleTriggerFill(rule.id!, 'noon')}
+                          disabled={triggering}
+                          title="立即执行午检填充"
+                        >
+                          <Play className="h-3 w-3" />
+                        </Button>
+                      )}
                     </div>
-                    <div>
-                      <span className="text-muted-foreground">晚检:</span>
-                      <span className="ml-2">{rule.eveningTime}</span>
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <span className="text-muted-foreground">晚检:</span>
+                        <span className="ml-2">{rule.eveningTime}</span>
+                      </div>
+                      {rule.status === 'active' && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => handleTriggerFill(rule.id!, 'evening')}
+                          disabled={triggering}
+                          title="立即执行晚检填充"
+                        >
+                          <Play className="h-3 w-3" />
+                        </Button>
+                      )}
                     </div>
                   </div>
                   <div className="mt-2 flex items-center gap-2">
@@ -449,6 +536,12 @@ export default function AutoFillPage() {
                     }`}>
                       {rule.status === 'active' ? '已启用' : '已停用'}
                     </span>
+                    {rule.status === 'active' && (
+                      <span className="text-xs text-muted-foreground flex items-center">
+                        <Clock className="h-3 w-3 mr-1" />
+                        定时任务已启用
+                      </span>
+                    )}
                   </div>
                 </div>
               ))}

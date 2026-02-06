@@ -41,7 +41,22 @@ export default function OverviewPage() {
 
   useEffect(() => {
     loadOverviewData();
+    // 初始化定时任务管理器
+    initializeScheduler();
   }, []);
+
+  // 初始化定时任务管理器
+  const initializeScheduler = async () => {
+    try {
+      const response = await fetch('/api/scheduler/init', {
+        method: 'POST',
+        credentials: 'include',
+      });
+      // 不需要处理响应，静默初始化即可
+    } catch (error) {
+      console.error('Failed to initialize scheduler:', error);
+    }
+  };
 
   // 当页面获得焦点时自动刷新（从其他页面切换回来时）
   useEffect(() => {
