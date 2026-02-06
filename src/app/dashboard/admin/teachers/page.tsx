@@ -4,8 +4,11 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { useAppStore } from '@/store/app';
-import { Users, Plus, CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
+import { Users, Plus, CheckCircle2, AlertCircle, Loader2, Edit } from 'lucide-react';
 import { apiGet, apiPost } from '@/lib/api';
 
 interface Teacher {
@@ -23,6 +26,14 @@ export default function AdminTeachersPage() {
   const [creating, setCreating] = useState(false);
   const [fixing, setFixing] = useState(false);
   const [result, setResult] = useState<{ created: number; failed: number; results: any[]; errors: string[] } | null>(null);
+  
+  // 编辑相关状态
+  const [editingTeacher, setEditingTeacher] = useState<Teacher | null>(null);
+  const [editDialogOpen, setEditDialogOpen] = useState(false);
+  const [editName, setEditName] = useState('');
+  const [editPhone, setEditPhone] = useState('');
+  const [editClassName, setEditClassName] = useState('');
+  const [saving, setSaving] = useState(false);
 
   // 检查用户是否已登录
   useEffect(() => {
@@ -164,6 +175,52 @@ export default function AdminTeachersPage() {
     }
   };
 
+  const openEditDialog = (teacher: Teacher) => {
+    setEditingTeacher(teacher);
+    setEditName(teacher.name);
+    setEditPhone(teacher.phone);
+    setEditClassName(teacher.className);
+    setEditDialogOpen(true);
+  };
+
+  const saveTeacher = async () => {
+    if (!editingTeacher) return;
+
+    if (!editName.trim() || !editPhone.trim() || !editClassName.trim()) {
+      alert('请填写完整信息');
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const response = await apiPost('/api/admin/update-teacher', {
+        oldName: editingTeacher.name,
+        oldPhone: editingTeacher.phone,
+        newInfo: {
+          name: editName.trim(),
+          phone: editPhone.trim(),
+          className: editClassName.trim(),
+          classId: editingTeacher.classId,
+        },
+      });
+      const data = await response.json();
+
+      if (data.success) {
+        alert('修改成功');
+        setEditDialogOpen(false);
+        // 重新加载班主任信息
+        await extractTeachers();
+      } else {
+        alert('修改失败：' + (data.error || '请稍后重试'));
+      }
+    } catch (error) {
+      console.error('Update teacher error:', error);
+      alert('修改失败，请稍后重试');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <Card>
@@ -271,6 +328,7 @@ export default function AdminTeachersPage() {
                     <th className="text-left p-3 font-medium">电话</th>
                     <th className="text-left p-3 font-medium">班级</th>
                     <th className="text-left p-3 font-medium">初始密码</th>
+                    <th className="text-center p-3 font-medium">操作</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -282,6 +340,16 @@ export default function AdminTeachersPage() {
                       <td className="p-3">{teacher.className}</td>
                       <td className="p-3 text-sm text-muted-foreground">
                         {teacher.phone.slice(-6)}
+                      </td>
+                      <td className="p-3 text-center">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => openEditDialog(teacher)}
+                          disabled={creating || fixing || loading}
+                        >
+                          <Edit className="h-4 w-4" />
+                        </Button>
                       </td>
                     </tr>
                   ))}
@@ -330,6 +398,59 @@ export default function AdminTeachersPage() {
           </CardContent>
         </Card>
       )}
+
+      {/* 编辑班主任对话框 */}
+      <Dialog open={editDialogOpen} onOpenChange={setEditDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>修改班主任信息</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="edit-name">姓名</Label>
+              <Input
+                id="edit-name"
+                value={editName}
+                onChange={(e) => setEditName(e.target.value)}
+                placeholder="请输入姓名"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="edit-phone">电话</Label>
+              <Input
+                id="edit-phone"
+                value={editPhone}
+                onChange={(e) => setEditPhone(e.target.value)}
+                placeholder="请输入电话"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="edit-className">班级</Label>
+              <Input
+                id="edit-className"
+                value={editClassName}
+                onChange={(e) => setEditClassName(e.target.value)}
+                placeholder="请输入班级名称"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditDialogOpen(false)} disabled={saving}>
+              取消
+            </Button>
+            <Button onClick={saveTeacher} disabled={saving}>
+              {saving ? (
+                <>
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  保存中...
+                </>
+              ) : (
+                '保存'
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

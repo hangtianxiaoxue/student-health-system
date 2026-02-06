@@ -109,6 +109,7 @@ export default function OverviewPage() {
         <StatsCard
           title="学生总数"
           value={stats.totalStudents}
+          subtitle={`${stats.totalClasses} 个班级`}
           icon={<Users className="h-5 w-5" />}
           color="blue"
         />
@@ -241,14 +242,16 @@ interface StatsCardProps {
   value: string | number;
   icon: React.ReactNode;
   color: string;
+  subtitle?: string;
 }
 
-function StatsCard({ title, value, icon, color }: StatsCardProps) {
+function StatsCard({ title, value, icon, color, subtitle }: StatsCardProps) {
   const colorClasses = {
     blue: 'bg-blue-50 border-blue-200 text-blue-600',
     red: 'bg-red-50 border-red-200 text-red-600',
     green: 'bg-green-50 border-green-200 text-green-600',
     purple: 'bg-purple-50 border-purple-200 text-purple-600',
+    yellow: 'bg-yellow-50 border-yellow-200 text-yellow-600',
   };
 
   return (
@@ -258,6 +261,9 @@ function StatsCard({ title, value, icon, color }: StatsCardProps) {
           <div>
             <p className="text-sm font-medium opacity-80">{title}</p>
             <p className="text-2xl font-bold mt-1">{value}</p>
+            {subtitle && (
+              <p className="text-xs opacity-70 mt-1">{subtitle}</p>
+            )}
           </div>
           <div className="p-3 rounded-full bg-white/50">{icon}</div>
         </div>
