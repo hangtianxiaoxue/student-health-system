@@ -20,8 +20,17 @@ export async function GET(request: NextRequest) {
     let students = await studentManager.getStudents({ limit: 10000 });
 
     if (classId && classId !== 'all') {
-      // 校医可以查看所有班级，班主任可以查看所有班级（只读）
-      if (user.role === 'doctor' || user.role === 'teacher') {
+      // 校医可以查看所有班级，班主任只能查看本班学生
+      if (user.role === 'doctor') {
+        students = students.filter(s => s.classId === classId);
+      } else if (user.role === 'teacher') {
+        // 班主任只能查看本班学生
+        if (classId !== user.classId) {
+          return NextResponse.json(
+            { success: false, error: '权限不足，只能查看本班学生' },
+            { status: 403 }
+          );
+        }
         students = students.filter(s => s.classId === classId);
       } else {
         return NextResponse.json(
@@ -31,15 +40,11 @@ export async function GET(request: NextRequest) {
       }
     } else if (user.role === 'teacher') {
       // 班主任默认查看本班学生
-      // 需要先通过班级ID获取班级名称，然后用班级名称匹配学生
       if (user.classId) {
-        const classData = await classManager.getClassById(user.classId);
-        if (classData) {
-          students = students.filter(s => s.classId === classData.name);
-        } else {
-          // 如果找不到班级，返回空列表
-          students = [];
-        }
+        students = students.filter(s => s.classId === user.classId);
+      } else {
+        // 班主任没有分配班级，返回空列表
+        students = [];
       }
     }
 
@@ -60,7 +65,7 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const user = await getSession();
-    
+
     if (!user) {
       return NextResponse.json(
         { success: false, error: '未登录' },
@@ -69,16 +74,54 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    
-    // 检查权限：校医可以创建任何班级的学生，班主任只能创建本班学生
-    if (user.role === 'teacher' && body.classId !== user.classId) {
+    const { name, gender, guardianName, guardianPhone1, guardianPhone2, address, classId, headTeacherName, headTeacherPhone } = body;
+
+    // 验证必要字段
+    if (!name || !gender || !guardianName || !guardianPhone1 || !address || !classId) {
       return NextResponse.json(
-        { success: false, error: '权限不足，只能创建本班学生' },
-        { status: 403 }
+        { success: false, error: '缺少必要字段：name, gender, guardianName, guardianPhone1, address, classId' },
+        { status: 400 }
       );
     }
 
-    const student = await studentManager.createStudent(body);
+    // 检查权限：校医可以创建任何班级的学生，班主任只能创建本班学生
+    if (user.role === 'teacher') {
+      if (classId !== user.classId) {
+        return NextResponse.json(
+          { success: false, error: '权限不足，只能创建本班学生' },
+          { status: 403 }
+        );
+      }
+    }
+
+    // 如果班级不存在，校医可以自动创建班级，班主任不能
+    const existingClass = await classManager.getClassById(classId);
+    if (!existingClass) {
+      if (user.role === 'teacher') {
+        return NextResponse.json(
+          { success: false, error: '班级不存在，请校医先创建班级' },
+          { status: 400 }
+        );
+      }
+      // 校医自动创建班级
+      await classManager.createClass({
+        id: classId,
+        name: classId, // 使用 classId 作为班级名称
+        grade: '',
+      });
+    }
+
+    const student = await studentManager.createStudent({
+      name,
+      gender,
+      guardianName,
+      guardianPhone1,
+      guardianPhone2,
+      address,
+      classId,
+      headTeacherName: headTeacherName || '',
+      headTeacherPhone: headTeacherPhone || '',
+    });
 
     return NextResponse.json({ success: true, data: student });
   } catch (error) {
@@ -93,7 +136,7 @@ export async function POST(request: NextRequest) {
 export async function DELETE(request: NextRequest) {
   try {
     const user = await getSession();
-    
+
     if (!user) {
       return NextResponse.json(
         { success: false, error: '未登录' },
@@ -121,11 +164,13 @@ export async function DELETE(request: NextRequest) {
     }
 
     // 检查权限：校医可以删除所有学生，班主任只能删除本班学生
-    if (user.role === 'teacher' && student.classId !== user.classId) {
-      return NextResponse.json(
-        { success: false, error: '权限不足，只能删除本班学生' },
-        { status: 403 }
-      );
+    if (user.role === 'teacher') {
+      if (student.classId !== user.classId) {
+        return NextResponse.json(
+          { success: false, error: '权限不足，只能删除本班学生' },
+          { status: 403 }
+        );
+      }
     }
 
     await studentManager.deleteStudent(id);

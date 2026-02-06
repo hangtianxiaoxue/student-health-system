@@ -31,27 +31,28 @@ export async function GET(request: NextRequest) {
     }
 
     if (classId && classId !== 'all') {
-      // 校医可以查看所有班级，班主任可以查看所有班级（只读）
-      if (user.role === 'doctor' || user.role === 'teacher') {
-        // classId 可能是班级ID或班级名称，需要先判断
-        // 如果是班级ID，需要转换为班级名称
-        let className = classId;
-        try {
-          const classData = await classManager.getClassById(classId);
-          if (classData) {
-            className = classData.name;
-          }
-        } catch (error) {
-          // 如果获取班级失败，假设 classId 就是班级名称
-        }
-
-        // 获取该班级的所有学生
+      // 校医可以查看所有班级，班主任只能查看本班
+      if (user.role === 'doctor') {
+        // 校医可以查看指定班级
         const classStudents = await studentManager.getStudents({
-          filters: { classId: className },
+          filters: { classId },
           limit: 10000,
         });
         const studentIds = new Set(classStudents.map(s => s.id));
-
+        records = records.filter(r => studentIds.has(r.studentId));
+      } else if (user.role === 'teacher') {
+        // 班主任只能查看本班
+        if (classId !== user.classId) {
+          return NextResponse.json(
+            { success: false, error: '权限不足，只能查看本班记录' },
+            { status: 403 }
+          );
+        }
+        const classStudents = await studentManager.getStudents({
+          filters: { classId },
+          limit: 10000,
+        });
+        const studentIds = new Set(classStudents.map(s => s.id));
         records = records.filter(r => studentIds.has(r.studentId));
       } else {
         return NextResponse.json(
@@ -62,18 +63,15 @@ export async function GET(request: NextRequest) {
     } else if (user.role === 'teacher') {
       // 班主任默认查看本班数据
       if (user.classId) {
-        const classData = await classManager.getClassById(user.classId);
-        if (classData) {
-          const className = classData.name;
-          const classStudents = await studentManager.getStudents({
-            filters: { classId: className },
-            limit: 10000,
-          });
-          const studentIds = new Set(classStudents.map(s => s.id));
-          records = records.filter(r => studentIds.has(r.studentId));
-        } else {
-          records = [];
-        }
+        const classStudents = await studentManager.getStudents({
+          filters: { classId: user.classId },
+          limit: 10000,
+        });
+        const studentIds = new Set(classStudents.map(s => s.id));
+        records = records.filter(r => studentIds.has(r.studentId));
+      } else {
+        // 班主任没有分配班级，返回空列表
+        records = [];
       }
     }
 
@@ -101,7 +99,7 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const user = await getSession();
-    
+
     if (!user) {
       return NextResponse.json(
         { success: false, error: '未登录' },
@@ -111,6 +109,23 @@ export async function POST(request: NextRequest) {
 
     const body = await request.json();
     const { studentId, date, checkType, healthStatus, symptoms, disposition } = body;
+
+    // 获取学生信息
+    const student = await studentManager.getStudentById(studentId);
+    if (!student) {
+      return NextResponse.json(
+        { success: false, error: '学生不存在' },
+        { status: 404 }
+      );
+    }
+
+    // 权限控制：班主任只能为本班学生创建记录
+    if (user.role === 'teacher' && student.classId !== user.classId) {
+      return NextResponse.json(
+        { success: false, error: '权限不足，只能为本班学生创建记录' },
+        { status: 403 }
+      );
+    }
 
     const record = await healthRecordManager.createHealthRecord({
       studentId,
@@ -136,7 +151,7 @@ export async function POST(request: NextRequest) {
 export async function PUT(request: NextRequest) {
   try {
     const user = await getSession();
-    
+
     if (!user) {
       return NextResponse.json(
         { success: false, error: '未登录' },
@@ -147,15 +162,41 @@ export async function PUT(request: NextRequest) {
     const body = await request.json();
     const { id, ...updateData } = body;
 
+    // 获取记录信息
+    const record = await healthRecordManager.getHealthRecordById(id);
+    if (!record) {
+      return NextResponse.json(
+        { success: false, error: '记录不存在' },
+        { status: 404 }
+      );
+    }
+
+    // 获取学生信息
+    const student = await studentManager.getStudentById(record.studentId);
+    if (!student) {
+      return NextResponse.json(
+        { success: false, error: '学生不存在' },
+        { status: 404 }
+      );
+    }
+
+    // 权限控制：班主任只能修改本班学生的记录
+    if (user.role === 'teacher' && student.classId !== user.classId) {
+      return NextResponse.json(
+        { success: false, error: '权限不足，只能修改本班学生的记录' },
+        { status: 403 }
+      );
+    }
+
     // 手动更新记录时，将 isAutoFill 设置为 false，表示这是手动修改的记录
     const updatedData = {
       ...updateData,
       isAutoFill: false,  // 标记为手动修改的记录
     };
 
-    const record = await healthRecordManager.updateHealthRecord(id, updatedData);
+    const updatedRecord = await healthRecordManager.updateHealthRecord(id, updatedData);
 
-    return NextResponse.json({ success: true, data: record });
+    return NextResponse.json({ success: true, data: updatedRecord });
   } catch (error) {
     console.error('Update health record error:', error);
     return NextResponse.json(
