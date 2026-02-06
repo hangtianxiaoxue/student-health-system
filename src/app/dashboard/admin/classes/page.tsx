@@ -41,6 +41,10 @@ export default function AdminClassesPage() {
     name: '',
     studentId: '',
     gender: '',
+    guardianName: '',
+    guardianPhone1: '',
+    guardianPhone2: '',
+    address: '',
   });
   
   const { toast } = useToast();
@@ -270,6 +274,10 @@ export default function AdminClassesPage() {
       name: '',
       studentId: '',
       gender: '',
+      guardianName: '',
+      guardianPhone1: '',
+      guardianPhone2: '',
+      address: '',
     });
     setShowStudentForm(true);
   };
@@ -281,6 +289,10 @@ export default function AdminClassesPage() {
       name: student.name,
       studentId: student.studentId || '',
       gender: student.gender || '',
+      guardianName: student.guardianName || '',
+      guardianPhone1: student.guardianPhone1 || '',
+      guardianPhone2: student.guardianPhone2 || '',
+      address: student.address || '',
     });
     setShowStudentForm(true);
   };
@@ -326,9 +338,58 @@ export default function AdminClassesPage() {
       return;
     }
 
+    if (!studentForm.guardianName) {
+      toast({
+        variant: 'destructive',
+        title: '请填写监护人姓名',
+      });
+      return;
+    }
+
+    if (!studentForm.guardianPhone1) {
+      toast({
+        variant: 'destructive',
+        title: '请填写监护人电话',
+      });
+      return;
+    }
+
+    // 验证电话号码格式（11位数字）
+    const phoneRegex = /^\d{11}$/;
+    if (!phoneRegex.test(studentForm.guardianPhone1)) {
+      toast({
+        variant: 'destructive',
+        title: '监护人电话必须是11位数字',
+      });
+      return;
+    }
+
+    if (studentForm.guardianPhone2 && !phoneRegex.test(studentForm.guardianPhone2)) {
+      toast({
+        variant: 'destructive',
+        title: '备用电话必须是11位数字',
+      });
+      return;
+    }
+
+    if (!studentForm.address) {
+      toast({
+        variant: 'destructive',
+        title: '请填写家庭住址',
+      });
+      return;
+    }
+
     try {
       const studentData = {
-        ...studentForm,
+        id: studentForm.id,
+        name: studentForm.name,
+        studentId: studentForm.studentId,
+        gender: studentForm.gender,
+        guardianName: studentForm.guardianName,
+        guardianPhone1: studentForm.guardianPhone1,
+        guardianPhone2: studentForm.guardianPhone2,
+        address: studentForm.address,
         classId: selectedClass.id,
         className: selectedClass.name,
       };
@@ -604,40 +665,87 @@ export default function AdminClassesPage() {
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="py-3">
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    <div>
-                      <Label htmlFor="studentName">姓名 *</Label>
-                      <Input
-                        id="studentName"
-                        value={studentForm.name}
-                        onChange={(e) => setStudentForm({ ...studentForm, name: e.target.value })}
-                        placeholder="请输入学生姓名"
-                      />
+                  <div className="space-y-4">
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                      <div>
+                        <Label htmlFor="studentName">姓名 *</Label>
+                        <Input
+                          id="studentName"
+                          value={studentForm.name}
+                          onChange={(e) => setStudentForm({ ...studentForm, name: e.target.value })}
+                          placeholder="请输入学生姓名"
+                        />
+                      </div>
+                      <div>
+                        <Label htmlFor="studentId">学号</Label>
+                        <Input
+                          id="studentId"
+                          value={studentForm.studentId}
+                          onChange={(e) => setStudentForm({ ...studentForm, studentId: e.target.value })}
+                          placeholder="请输入学号"
+                        />
+                      </div>
+                      <div>
+                        <Label htmlFor="gender">性别</Label>
+                        <Select
+                          value={studentForm.gender}
+                          onValueChange={(value) => setStudentForm({ ...studentForm, gender: value })}
+                        >
+                          <SelectTrigger>
+                            <SelectValue placeholder="选择性别" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="未填写">未知</SelectItem>
+                            <SelectItem value="男">男</SelectItem>
+                            <SelectItem value="女">女</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
                     </div>
-                    <div>
-                      <Label htmlFor="studentId">学号</Label>
-                      <Input
-                        id="studentId"
-                        value={studentForm.studentId}
-                        onChange={(e) => setStudentForm({ ...studentForm, studentId: e.target.value })}
-                        placeholder="请输入学号"
-                      />
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div>
+                        <Label htmlFor="guardianName">监护人姓名 *</Label>
+                        <Input
+                          id="guardianName"
+                          value={studentForm.guardianName}
+                          onChange={(e) => setStudentForm({ ...studentForm, guardianName: e.target.value })}
+                          placeholder="请输入监护人姓名"
+                        />
+                      </div>
+                      <div>
+                        <Label htmlFor="guardianPhone1">监护人电话 *</Label>
+                        <Input
+                          id="guardianPhone1"
+                          value={studentForm.guardianPhone1}
+                          onChange={(e) => setStudentForm({ ...studentForm, guardianPhone1: e.target.value })}
+                          placeholder="请输入11位电话号码"
+                          maxLength={11}
+                        />
+                      </div>
                     </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div>
+                        <Label htmlFor="guardianPhone2">备用电话（可选）</Label>
+                        <Input
+                          id="guardianPhone2"
+                          value={studentForm.guardianPhone2}
+                          onChange={(e) => setStudentForm({ ...studentForm, guardianPhone2: e.target.value })}
+                          placeholder="请输入备用电话号码"
+                          maxLength={11}
+                        />
+                      </div>
+                    </div>
+
                     <div>
-                      <Label htmlFor="gender">性别</Label>
-                      <Select
-                        value={studentForm.gender}
-                        onValueChange={(value) => setStudentForm({ ...studentForm, gender: value })}
-                      >
-                        <SelectTrigger>
-                          <SelectValue placeholder="选择性别" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="未填写">未知</SelectItem>
-                          <SelectItem value="男">男</SelectItem>
-                          <SelectItem value="女">女</SelectItem>
-                        </SelectContent>
-                      </Select>
+                      <Label htmlFor="address">家庭住址 *</Label>
+                      <Input
+                        id="address"
+                        value={studentForm.address}
+                        onChange={(e) => setStudentForm({ ...studentForm, address: e.target.value })}
+                        placeholder="请输入家庭住址"
+                      />
                     </div>
                   </div>
                   <div className="flex justify-end gap-2 mt-4">
@@ -662,19 +770,21 @@ export default function AdminClassesPage() {
                     <TableHead>姓名</TableHead>
                     <TableHead>学号</TableHead>
                     <TableHead>性别</TableHead>
+                    <TableHead>监护人</TableHead>
+                    <TableHead>监护人电话</TableHead>
                     <TableHead className="text-right">操作</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {studentsLoading ? (
                     <TableRow>
-                      <TableCell colSpan={4} className="text-center py-8">
+                      <TableCell colSpan={6} className="text-center py-8">
                         加载中...
                       </TableCell>
                     </TableRow>
                   ) : students.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={4} className="text-center py-8 text-muted-foreground">
+                      <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
                         暂无学生数据
                       </TableCell>
                     </TableRow>
@@ -684,6 +794,8 @@ export default function AdminClassesPage() {
                         <TableCell className="font-medium">{student.name}</TableCell>
                         <TableCell>{student.studentId || '-'}</TableCell>
                         <TableCell>{student.gender || '-'}</TableCell>
+                        <TableCell>{student.guardianName || '-'}</TableCell>
+                        <TableCell>{student.guardianPhone1 || '-'}</TableCell>
                         <TableCell className="text-right">
                           <div className="flex justify-end gap-2">
                             <Button
