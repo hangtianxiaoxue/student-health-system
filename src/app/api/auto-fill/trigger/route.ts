@@ -72,9 +72,15 @@ export async function POST(request: NextRequest) {
       // 获取规则指定的班级的所有学生
       const students = [];
       const classIds = rule.classIds as string[];
+      const classDetails = [];
+
       for (const classId of classIds) {
         const classStudents = await studentManager.getStudentsByClass(classId);
         students.push(...classStudents);
+        classDetails.push({
+          classId,
+          studentCount: classStudents.length,
+        });
       }
 
       if (students.length === 0) {
@@ -83,6 +89,9 @@ export async function POST(request: NextRequest) {
           ruleName: rule.name,
           studentCount: 0,
           message: '该规则没有关联的学生',
+          classIds,
+          classDetails,
+          hint: `请检查以下班级是否有学生: ${classDetails.map(d => d.classId).join(', ')}`,
         });
         continue;
       }

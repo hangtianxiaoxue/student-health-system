@@ -39,20 +39,68 @@ export default function AutoFillPage() {
     dates: [],
     status: 'active',
   });
-  const [classes, setClasses] = useState<Array<{ id: string; name: string }>>([]);
+  const [classes, setClasses] = useState<Array<{ id: string; name: string; studentCount?: number }>>([]);
   const [triggering, setTriggering] = useState(false);
+  const [ruleStudentCounts, setRuleStudentCounts] = useState<Record<string, number>>({});
 
   useEffect(() => {
     loadRules();
     loadClasses();
   }, []);
 
+  // 加载规则的学生数量
+  useEffect(() => {
+    const loadRuleStudentCounts = async () => {
+      const counts: Record<string, number> = {};
+      for (const rule of rules) {
+        if (rule.id && rule.classIds.length > 0) {
+          try {
+            let total = 0;
+            // 为每个班级获取学生数量
+            for (const classId of rule.classIds) {
+              const response = await fetch(`/api/students?classId=${classId}`);
+              const data = await response.json();
+              if (data.success) {
+                total += data.data.length;
+              }
+            }
+            counts[rule.id] = total;
+          } catch (error) {
+            counts[rule.id] = 0;
+          }
+        }
+      }
+      setRuleStudentCounts(counts);
+    };
+    if (rules.length > 0) {
+      loadRuleStudentCounts();
+    }
+  }, [rules]);
+
   const loadClasses = async () => {
     try {
       const response = await fetch('/api/classes');
       const data = await response.json();
       if (data.success) {
-        setClasses(data.data);
+        // 获取每个班级的学生数量
+        const classesWithCount = await Promise.all(
+          data.data.map(async (cls: { id: string; name: string }) => {
+            try {
+              const studentResponse = await fetch(`/api/students?classId=${cls.id}`);
+              const studentData = await studentResponse.json();
+              return {
+                ...cls,
+                studentCount: studentData.success ? studentData.data.length : 0,
+              };
+            } catch (error) {
+              return {
+                ...cls,
+                studentCount: 0,
+              };
+            }
+          })
+        );
+        setClasses(classesWithCount);
       }
     } catch (error) {
       console.error('Load classes error:', error);
@@ -186,10 +234,19 @@ export default function AutoFillPage() {
       const data = await response.json();
 
       if (data.success) {
-        toast.success(`触发成功：${data.message}`);
+        toast.success(`触发完成：${data.message}`);
         if (data.results && data.results.length > 0) {
           data.results.forEach((result: any) => {
-            toast.info(`规则 "${result.ruleName}": ${result.message}`);
+            if (result.studentCount === 0) {
+              // 如果没有学生，显示详细提示
+              toast.error(`规则 "${result.ruleName}": ${result.message}`, {
+                description: result.hint || '',
+                duration: 8000,
+              });
+            } else {
+              // 正常执行，显示成功信息
+              toast.success(`规则 "${result.ruleName}": ${result.message}`);
+            }
           });
         }
       } else {
@@ -278,9 +335,17 @@ export default function AutoFillPage() {
                               });
                             }
                           }}
+                          disabled={cls.studentCount === 0}
                         />
-                        <Label htmlFor={`class-${cls.id}`} className="text-sm">
-                          {cls.name}
+                        <Label htmlFor={`class-${cls.id}`} className="text-sm flex-1">
+                          <div className="flex justify-between items-center">
+                            <span className={cls.studentCount === 0 ? 'text-muted-foreground' : ''}>
+                              {cls.name}
+                            </span>
+                            <span className="text-xs text-muted-foreground">
+                              {cls.studentCount !== undefined ? `${cls.studentCount}人` : '-'}
+                            </span>
+                          </div>
                         </Label>
                       </div>
                     ))}
@@ -458,8 +523,13 @@ export default function AutoFillPage() {
                     <div>
                       <h3 className="font-semibold">{rule.name}</h3>
                       <p className="text-sm text-muted-foreground">
-                        {rule.year}年 · {rule.classIds.length}个班级 · {rule.dates.length}天
+                        {rule.year}年 · {rule.classIds.length}个班级 · {rule.dates.length}天 · 约 {ruleStudentCounts[rule.id!] || 0}名学生
                       </p>
+                      {(ruleStudentCounts[rule.id!] || 0) === 0 && rule.classIds.length > 0 && (
+                        <p className="text-xs text-yellow-600 mt-1">
+                          ⚠️ 该规则关联的班级没有学生
+                        </p>
+                      )}
                     </div>
                     <div className="flex items-center gap-2">
                       <Switch
