@@ -59,15 +59,17 @@ export default function OverviewPage() {
       setLoading(true);
       const response = await apiGet('/api/overview');
       const data = await response.json();
-      
+
       if (data.success) {
         setStats(data.data.stats);
         setTeachers(data.data.teachers);
       } else {
         console.error('Failed to load overview data:', data.error);
+        alert(`加载概览数据失败: ${data.error}\n\n可能原因:\n1. 未登录或登录已过期\n2. 浏览器禁用了Cookie\n3. Session未正确设置\n\n建议访问 /debug/cookie 诊断工具检查问题`);
       }
     } catch (error) {
       console.error('Failed to load overview data:', error);
+      alert(`加载概览数据失败: 网络错误\n\n${error instanceof Error ? error.message : '未知错误'}`);
     } finally {
       setLoading(false);
     }
