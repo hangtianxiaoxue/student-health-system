@@ -35,20 +35,19 @@ export default function DataManagePage() {
 
   const loadStats = async () => {
     try {
-      const [studentsRes, recordsRes] = await Promise.all([
-        apiGet('/api/students'),
-        apiGet('/api/health-records'),
-      ]);
+      const response = await apiGet('/api/stats');
+      const data = await response.json();
 
-      const studentsData = await studentsRes.json();
-      const recordsData = await recordsRes.json();
-
-      setStats({
-        studentCount: studentsData.success ? studentsData.data.length : 0,
-        recordCount: recordsData.success ? recordsData.data.length : 0,
-        ruleCount: 0,
-        storageSize: '0 KB',
-      });
+      if (data.success) {
+        setStats({
+          studentCount: data.data.studentCount,
+          recordCount: data.data.recordCount,
+          ruleCount: data.data.ruleCount,
+          storageSize: data.data.storageSize,
+        });
+      } else {
+        console.error('Failed to load stats:', data.error);
+      }
     } catch (error) {
       console.error('Failed to load stats:', error);
     }
