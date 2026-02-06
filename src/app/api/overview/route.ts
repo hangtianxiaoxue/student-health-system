@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSession } from '@/lib/session';
-import { studentManager, healthRecordManager } from '@/storage/database';
+import { studentManager, healthRecordManager, classManager } from '@/storage/database';
 import { getDb } from 'coze-coding-dev-sdk';
-import { students, healthRecords } from '@/storage/database/shared/schema';
+import { students, healthRecords, classes } from '@/storage/database/shared/schema';
 import { eq, and, sql, count } from 'drizzle-orm';
 
 /**
@@ -30,17 +30,31 @@ export async function GET(request: NextRequest) {
     const allStudents = await studentManager.getStudents({ limit: 100000 });
     const totalStudents = allStudents.length;
 
-    // 2. 查询班级总数（根据className去重）
-    const uniqueClasses = new Set(allStudents.map(s => s.className));
-    const totalClasses = uniqueClasses.size;
+    console.log('Overview API - Total students:', totalStudents);
 
-    // 3. 获取今日日期（使用created_at字段）
+    // 2. 查询所有班级信息
+    const allClasses = await classManager.getClasses();
+    console.log('Overview API - Total classes in DB:', allClasses.length);
+
+    // 3. 建立classId到className的映射
+    const classIdToNameMap = new Map<string, string>();
+    allClasses.forEach(cls => {
+      classIdToNameMap.set(cls.id, cls.name);
+    });
+    console.log('Overview API - Class map created');
+
+    // 4. 统计实际使用的班级数（根据学生的classId去重）
+    const uniqueClassIds = new Set(allStudents.map(s => s.classId));
+    const totalClasses = uniqueClassIds.size;
+    console.log('Overview API - Unique class IDs:', totalClasses);
+
+    // 5. 获取今日日期（使用date字段）
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     const tomorrow = new Date(today);
     tomorrow.setDate(tomorrow.getDate() + 1);
 
-    // 4. 查询所有今日健康记录
+    // 6. 查询所有今日健康记录
     const allRecords = await healthRecordManager.getHealthRecords({
       limit: 100000,
       filters: {
@@ -48,34 +62,41 @@ export async function GET(request: NextRequest) {
       }
     });
 
-    // 5. 统计今日异常数
+    console.log('Overview API - Today records:', allRecords.length);
+
+    // 7. 统计今日异常数
     const abnormalStatuses = ['发热', '咳嗽', '其他异常'];
     const todayAbnormal = allRecords.filter(
       r => abnormalStatuses.includes(r.healthStatus)
     ).length;
 
-    // 6. 计算完成率（每人每天可能有3条记录：晨检、午检、晚检）
+    // 8. 计算完成率（每人每天可能有3条记录：晨检、午检、晚检）
     const totalRecords = allRecords.length;
     const completionRate = totalStudents > 0
       ? Math.round((totalRecords / (totalStudents * 3)) * 100)
       : 0;
 
-    // 7. 提取班主任信息（从学生表中）
+    // 9. 提取班主任信息（从学生表中，按班级分组）
     const teacherMap = new Map<string, {
       name: string;
       phone: string;
+      classId: string;
       className: string;
       studentCount: number;
     }>();
 
     allStudents.forEach(student => {
       if (student.headTeacherName && student.headTeacherName.trim() !== '') {
-        const key = `${student.headTeacherName}-${student.className}`;
+        const classId = student.classId || 'unassigned';
+        const className = classIdToNameMap.get(classId) || '未知班级';
+
+        const key = `${student.headTeacherName}-${classId}`;
         if (!teacherMap.has(key)) {
           teacherMap.set(key, {
             name: student.headTeacherName,
             phone: student.headTeacherPhone || '未提供',
-            className: student.className || '未分配班级',
+            classId,
+            className,
             studentCount: 0,
           });
         }
@@ -83,11 +104,13 @@ export async function GET(request: NextRequest) {
       }
     });
 
-    // 8. 为每个班主任补充今日统计数据
+    console.log('Overview API - Teachers found:', teacherMap.size);
+
+    // 10. 为每个班主任补充今日统计数据
     const teachers = Array.from(teacherMap.values()).map(teacher => {
       // 获取该班级的所有学生ID
       const classStudentIds = allStudents
-        .filter(s => s.className === teacher.className)
+        .filter(s => s.classId === teacher.classId)
         .map(s => s.id);
 
       // 查询该班级今日记录
@@ -111,9 +134,9 @@ export async function GET(request: NextRequest) {
         : 0;
 
       return {
-        id: `${teacher.name}-${teacher.className}`,
+        id: `${teacher.name}-${teacher.classId}`,
         name: teacher.name,
-        classId: teacher.className,
+        classId: teacher.classId,
         className: teacher.className,
         phone: teacher.phone,
         studentCount: teacher.studentCount,
@@ -138,6 +161,7 @@ export async function GET(request: NextRequest) {
     };
 
     console.log('Overview API - Data loaded successfully');
+    console.log('Overview API - Stats:', response.data.stats);
     return NextResponse.json(response);
 
   } catch (error) {
