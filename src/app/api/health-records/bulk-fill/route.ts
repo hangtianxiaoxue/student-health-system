@@ -1,10 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { healthRecordManager, studentManager } from '@/storage/database';
+import { healthRecordManager } from '@/storage/database';
 import { getSession } from '@/lib/session';
+import { studentManager, classManager } from '@/storage/database';
 
+/**
+ * 批量填充健康记录（班级维度）
+ * 适用于晨午晚检的批量填写
+ */
 export async function POST(request: NextRequest) {
   try {
-    const user = await getSession(request);
+    const user = await getSession();
     
     if (!user || user.role !== 'doctor') {
       return NextResponse.json(
@@ -14,36 +19,32 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { classId, date, checkType } = body;
+    const { classId, date, checkType, defaultHealthStatus = 'normal', defaultDisposition = '正常' } = body;
 
-    if (!date || !checkType) {
+    if (!classId || !date || !checkType) {
       return NextResponse.json(
-        { success: false, error: '缺少必要参数' },
+        { success: false, error: '缺少必要参数: classId, date, checkType' },
         { status: 400 }
       );
     }
 
-    // 获取学生列表
-    let students;
-    if (classId && classId !== 'all') {
-      students = await studentManager.getStudentsByClass(classId);
-    } else {
-      students = await studentManager.getStudents({ limit: 100000 });
-    }
+    // 获取班级中的所有学生
+    const students = await studentManager.getStudents({
+      filters: { classId },
+    });
 
     if (students.length === 0) {
       return NextResponse.json(
-        { success: false, error: '没有找到学生' },
+        { success: false, error: '该班级没有学生' },
         { status: 400 }
       );
     }
 
-    const targetDate = new Date(date);
     let successCount = 0;
     let updatedCount = 0;
-    let errors: string[] = [];
+    let skippedCount = 0;
+    const skippedRecords: string[] = [];
 
-    // 遍历所有学生，为每个学生创建或更新健康记录
     for (const student of students) {
       try {
         // 检查是否已存在记录
@@ -54,44 +55,57 @@ export async function POST(request: NextRequest) {
           },
         });
 
+        const targetDate = new Date(date);
+        const targetDateStr = targetDate.toISOString().split('T')[0];
+
         const existingRecord = existingRecords.find(r => {
           const recordDate = new Date(r.date).toISOString().split('T')[0];
-          const targetDateStr = targetDate.toISOString().split('T')[0];
           return recordDate === targetDateStr;
         });
 
         if (existingRecord) {
-          // 更新现有记录为正常
-          await healthRecordManager.updateHealthRecord(existingRecord.id, {
-            healthStatus: 'normal',
-            disposition: '正常',
-            checkedBy: user.id,
-          });
-          updatedCount++;
+          // 关键逻辑：只覆盖自动填充的记录（isAutoFill=true）
+          // 跳过手动填写的记录（isAutoFill=false）
+          if (existingRecord.isAutoFill) {
+            // 更新自动填充的记录
+            await healthRecordManager.updateHealthRecord(existingRecord.id, {
+              healthStatus: defaultHealthStatus,
+              disposition: defaultDisposition,
+              checkedBy: user.id,
+              isAutoFill: true,  // 保持自动填充标记
+            });
+            updatedCount++;
+          } else {
+            // 跳过手动填写的记录，不覆盖
+            skippedCount++;
+            skippedRecords.push(`${student.name} (${student.studentNumber})`);
+          }
         } else {
-          // 创建新记录
+          // 创建新记录，标记为自动填充
           await healthRecordManager.createHealthRecord({
             studentId: student.id,
             date: targetDate,
             checkType,
-            healthStatus: 'normal',
-            disposition: '正常',
+            healthStatus: defaultHealthStatus,
+            disposition: defaultDisposition,
             checkedBy: user.id,
+            isAutoFill: true,  // 标记为自动填充
           });
           successCount++;
         }
       } catch (error) {
-        errors.push(`学生 ${student.name} 处理失败: ${(error as Error).message}`);
+        console.error(`处理学生 ${student.name} 失败:`, error);
       }
     }
 
     return NextResponse.json({
       success: true,
-      message: `处理完成，成功 ${successCount} 条，更新 ${updatedCount} 条`,
+      message: `批量填充完成：创建 ${successCount} 条，更新 ${updatedCount} 条，跳过 ${skippedCount} 条`,
       successCount,
       updatedCount,
+      skippedCount,
       total: students.length,
-      errors: errors.length > 0 ? errors : undefined,
+      skippedRecords: skippedRecords.length > 0 ? skippedRecords : undefined,
     });
   } catch (error) {
     console.error('Bulk fill health records error:', error);

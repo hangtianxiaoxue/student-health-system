@@ -120,6 +120,7 @@ export async function POST(request: NextRequest) {
       symptoms,
       disposition,
       checkedBy: user.id,
+      isAutoFill: false,  // 手动创建的记录，标记为非自动填充
     });
 
     return NextResponse.json({ success: true, data: record });
@@ -146,7 +147,13 @@ export async function PUT(request: NextRequest) {
     const body = await request.json();
     const { id, ...updateData } = body;
 
-    const record = await healthRecordManager.updateHealthRecord(id, updateData);
+    // 手动更新记录时，将 isAutoFill 设置为 false，表示这是手动修改的记录
+    const updatedData = {
+      ...updateData,
+      isAutoFill: false,  // 标记为手动修改的记录
+    };
+
+    const record = await healthRecordManager.updateHealthRecord(id, updatedData);
 
     return NextResponse.json({ success: true, data: record });
   } catch (error) {
