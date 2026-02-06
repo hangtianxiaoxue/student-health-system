@@ -4,7 +4,7 @@
  */
 
 import * as cron from 'node-cron';
-import { autoFillRuleManager, healthRecordManager, studentManager } from '@/storage/database';
+import { autoFillRuleManager, healthRecordManager, studentManager, userManager } from '@/storage/database';
 
 // 定时任务实例
 let morningTask: cron.ScheduledTask | null = null;
@@ -27,6 +27,14 @@ async function executeAutoFill(checkType: 'morning' | 'noon' | 'evening') {
 
     if (activeRules.length === 0) {
       console.log(`[${new Date().toISOString()}] 没有找到启用的自动填充规则`);
+      return;
+    }
+
+    // 获取校医账号作为执行者
+    const doctorUsers = await userManager.getUsersByRole('doctor');
+    const doctorUser = doctorUsers.length > 0 ? doctorUsers[0] : null;
+    if (!doctorUser) {
+      console.log(`[${new Date().toISOString()}] 没有找到校医账号，无法执行自动填充`);
       return;
     }
 
@@ -92,37 +100,66 @@ async function executeAutoFill(checkType: 'morning' | 'noon' | 'evening') {
       }
 
       if (students.length === 0) {
+        console.log(`[${new Date().toISOString()}] 规则 "${rule.name}" 没有关联的学生，跳过`);
         continue;
       }
 
-      // 生成自动填充记录
-      const records = students.map(student => ({
-        studentId: student.id,
-        date: todayStr,
-        checkType,
-        healthStatus: 'normal',  // 默认为正常
-        disposition: '正常',
-        symptoms: '',
-      }));
+      // 直接调用healthRecordManager进行填充
+      let ruleSuccess = 0;
+      let ruleUpdated = 0;
+      let ruleSkipped = 0;
 
-      // 调用自动填充API
-      const response = await fetch(`${process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:5000'}/api/auto-fill/execute`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ records }),
-      });
+      for (const student of students) {
+        try {
+          // 检查是否已存在记录
+          const existingRecords = await healthRecordManager.getHealthRecords({
+            filters: {
+              studentId: student.id,
+              checkType,
+            },
+          });
 
-      if (response.ok) {
-        const result = await response.json();
-        totalProcessed += result.total;
-        totalSuccess += result.successCount + result.updatedCount;
-        totalSkipped += result.skippedCount;
-        console.log(`[${new Date().toISOString()}] 规则 "${rule.name}" 执行成功: 成功 ${result.successCount + result.updatedCount} 条, 跳过 ${result.skippedCount} 条`);
-      } else {
-        console.error(`[${new Date().toISOString()}] 规则 "${rule.name}" 执行失败`);
+          const existingRecord = existingRecords.find(r => {
+            const recordDate = new Date(r.date).toISOString().split('T')[0];
+            return recordDate === todayStr;
+          });
+
+          if (existingRecord) {
+            // 只覆盖自动填充的记录
+            if (existingRecord.isAutoFill) {
+              await healthRecordManager.updateHealthRecord(existingRecord.id, {
+                healthStatus: 'normal',
+                disposition: '正常',
+                symptoms: '',
+                checkedBy: doctorUser.id,
+              });
+              ruleUpdated++;
+            } else {
+              ruleSkipped++;
+            }
+          } else {
+            // 创建新记录
+            await healthRecordManager.createHealthRecord({
+              studentId: student.id,
+              date: new Date(todayStr),
+              checkType,
+              healthStatus: 'normal',
+              disposition: '正常',
+              symptoms: '',
+              checkedBy: doctorUser.id,
+              isAutoFill: true,
+            });
+            ruleSuccess++;
+          }
+        } catch (error) {
+          console.error(`处理学生 ${student.id} 失败:`, error);
+        }
       }
+
+      totalProcessed += students.length;
+      totalSuccess += ruleSuccess + ruleUpdated;
+      totalSkipped += ruleSkipped;
+      console.log(`[${new Date().toISOString()}] 规则 "${rule.name}" 执行成功: 成功 ${ruleSuccess + ruleUpdated} 条, 跳过 ${ruleSkipped} 条`);
     }
 
     console.log(`[${new Date().toISOString()}] ${checkType} 自动填充完成: 总处理 ${totalProcessed} 条, 成功 ${totalSuccess} 条, 跳过 ${totalSkipped} 条`);
