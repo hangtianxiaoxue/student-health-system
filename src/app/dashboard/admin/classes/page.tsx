@@ -39,7 +39,6 @@ export default function AdminClassesPage() {
   const [studentForm, setStudentForm] = useState({
     id: '',
     name: '',
-    studentId: '',
     gender: '',
     guardianName: '',
     guardianPhone1: '',
@@ -272,7 +271,6 @@ export default function AdminClassesPage() {
     setStudentForm({
       id: '',
       name: '',
-      studentId: '',
       gender: '',
       guardianName: '',
       guardianPhone1: '',
@@ -287,7 +285,6 @@ export default function AdminClassesPage() {
     setStudentForm({
       id: student.id,
       name: student.name,
-      studentId: student.studentId || '',
       gender: student.gender || '',
       guardianName: student.guardianName || '',
       guardianPhone1: student.guardianPhone1 || '',
@@ -384,7 +381,6 @@ export default function AdminClassesPage() {
       const studentData = {
         id: studentForm.id,
         name: studentForm.name,
-        studentId: studentForm.studentId,
         gender: studentForm.gender,
         guardianName: studentForm.guardianName,
         guardianPhone1: studentForm.guardianPhone1,
@@ -666,7 +662,7 @@ export default function AdminClassesPage() {
                 </CardHeader>
                 <CardContent className="py-3">
                   <div className="space-y-4">
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <div>
                         <Label htmlFor="studentName">姓名 *</Label>
                         <Input
@@ -674,15 +670,6 @@ export default function AdminClassesPage() {
                           value={studentForm.name}
                           onChange={(e) => setStudentForm({ ...studentForm, name: e.target.value })}
                           placeholder="请输入学生姓名"
-                        />
-                      </div>
-                      <div>
-                        <Label htmlFor="studentId">学号</Label>
-                        <Input
-                          id="studentId"
-                          value={studentForm.studentId}
-                          onChange={(e) => setStudentForm({ ...studentForm, studentId: e.target.value })}
-                          placeholder="请输入学号"
                         />
                       </div>
                       <div>
@@ -768,7 +755,6 @@ export default function AdminClassesPage() {
                 <TableHeader>
                   <TableRow>
                     <TableHead>姓名</TableHead>
-                    <TableHead>学号</TableHead>
                     <TableHead>性别</TableHead>
                     <TableHead>监护人</TableHead>
                     <TableHead>监护人电话</TableHead>
@@ -778,13 +764,13 @@ export default function AdminClassesPage() {
                 <TableBody>
                   {studentsLoading ? (
                     <TableRow>
-                      <TableCell colSpan={6} className="text-center py-8">
+                      <TableCell colSpan={5} className="text-center py-8">
                         加载中...
                       </TableCell>
                     </TableRow>
                   ) : students.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
+                      <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
                         暂无学生数据
                       </TableCell>
                     </TableRow>
@@ -792,7 +778,6 @@ export default function AdminClassesPage() {
                     students.map((student) => (
                       <TableRow key={student.id}>
                         <TableCell className="font-medium">{student.name}</TableCell>
-                        <TableCell>{student.studentId || '-'}</TableCell>
                         <TableCell>{student.gender || '-'}</TableCell>
                         <TableCell>{student.guardianName || '-'}</TableCell>
                         <TableCell>{student.guardianPhone1 || '-'}</TableCell>
