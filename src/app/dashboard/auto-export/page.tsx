@@ -18,6 +18,7 @@ import { Plus, Trash2, Power, Download } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { useToast } from '@/components/ui/use-toast';
 import { apiGet, apiPost, apiDelete, apiPatch } from '@/lib/api';
+import { format } from 'date-fns';
 
 interface AutoExportRule {
   id: number;
@@ -189,12 +190,37 @@ export default function AutoExportPage() {
   const handleManualExport = async (rule: AutoExportRule) => {
     setIsLoading(true);
     try {
-      // 导出功能暂时不可用，因为 healthRecordManager.getRecords 返回的是 HealthRecord[]
-      // 而前端需要的是包含 classId、studentName 等字段的记录
-      // 这里先模拟导出功能
+      // 根据规则导出数据
+      // 如果指定了班级，则只导出指定班级的数据
+      const today = new Date();
+      const dateStr = format(today, 'yyyy-MM-dd');
+      
+      // 构建班级参数
+      let classIdsParam = '';
+      if (rule.classIds.length > 0) {
+        // 根据班级名称查找班级ID
+        const selectedClasses = classes.filter(c => rule.classIds.includes(c));
+        const classData = await apiGet('/api/classes');
+        const classResult = await classData.json();
+        
+        if (classResult.success) {
+          const targetClasses = classResult.data.filter((c: any) => rule.classIds.includes(c.name));
+          classIdsParam = targetClasses.map((c: any) => `classIds=${c.id}`).join('&');
+        }
+      }
+
+      const url = `/api/health-records/export?date=${dateStr}${classIdsParam ? `&${classIdsParam}` : ''}`;
+      
+      // 创建下载链接
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `${rule.ruleName}_${dateStr}.xlsx`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+
       toast({
         title: '导出成功',
-        description: '演示版本暂时不支持导出功能',
       });
     } catch (error) {
       console.error('Failed to export:', error);

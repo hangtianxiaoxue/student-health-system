@@ -46,6 +46,10 @@ export default function AdminTeachersPage() {
       const data = await response.json();
 
       if (data.success) {
+        if (data.data.length === 0) {
+          alert('未找到班主任信息！请确保学生数据中包含班主任姓名和电话。');
+        }
+
         // 按年级排序：从低年级到高年级
         const sortedTeachers = data.data.sort((a: Teacher, b: Teacher) => {
           // 提取年级数字
@@ -198,6 +202,7 @@ export default function AdminTeachersPage() {
               <Button 
                 onClick={createTeachers} 
                 disabled={teachers.length === 0 || creating || fixing}
+                title={teachers.length === 0 ? '请先提取班主任信息' : ''}
                 variant="default"
               >
                 {creating ? (
@@ -232,6 +237,22 @@ export default function AdminTeachersPage() {
           </div>
         </CardContent>
       </Card>
+
+      {teachers.length === 0 && !loading && (
+        <Card>
+          <CardHeader>
+            <CardTitle>班主任信息列表</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-center py-12 text-muted-foreground space-y-2">
+              <p>暂无班主任信息，请先点击"提取班主任信息"按钮</p>
+              <p className="text-sm text-muted-foreground/70">
+                注意：班主任信息从学生数据中提取，请确保学生数据中包含班主任姓名和电话
+              </p>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {teachers.length > 0 && (
         <Card>
