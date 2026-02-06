@@ -11,7 +11,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { useToast } from '@/components/ui/use-toast';
 import { useAppStore } from '@/store/app';
 import { apiGet, apiPost, apiPut, apiDelete } from '@/lib/api';
-import { Building2, Plus, Edit, Trash2, Save, Users, Search, AlertCircle } from 'lucide-react';
+import { Building2, Plus, Edit, Trash2, Save, Users, Search, AlertCircle, UserPlus, Eye, X } from 'lucide-react';
 
 export default function AdminClassesPage() {
   const user = useAppStore((state) => state.user);
@@ -21,13 +21,29 @@ export default function AdminClassesPage() {
   const [editingClass, setEditingClass] = useState<any>(null);
   const [searchKeyword, setSearchKeyword] = useState('');
   const [gradeFilter, setGradeFilter] = useState('all');
-  const { toast } = useToast();
-
+  
+  // 学生管理相关状态
+  const [showStudentDialog, setShowStudentDialog] = useState(false);
+  const [selectedClass, setSelectedClass] = useState<any>(null);
+  const [students, setStudents] = useState<any[]>([]);
+  const [studentsLoading, setStudentsLoading] = useState(false);
+  const [editingStudent, setEditingStudent] = useState<any>(null);
+  const [showStudentForm, setShowStudentForm] = useState(false);
+  
   const [formData, setFormData] = useState({
     id: '',
     name: '',
     grade: '',
   });
+  
+  const [studentForm, setStudentForm] = useState({
+    id: '',
+    name: '',
+    studentId: '',
+    gender: '',
+  });
+  
+  const { toast } = useToast();
 
   // 年级选项
   const gradeOptions = [
@@ -219,6 +235,154 @@ export default function AdminClassesPage() {
     }
   };
 
+  // 学生管理相关函数
+  const handleViewStudents = (classData: any) => {
+    setSelectedClass(classData);
+    setShowStudentDialog(true);
+    loadStudents(classData.id);
+  };
+
+  const loadStudents = async (classId: string) => {
+    setStudentsLoading(true);
+    try {
+      const response = await apiGet(`/api/students?classId=${classId}`);
+      const data = await response.json();
+      
+      if (data.success) {
+        setStudents(data.data);
+      }
+    } catch (error) {
+      console.error('Failed to load students:', error);
+      toast({
+        variant: 'destructive',
+        title: '加载失败',
+        description: '请稍后重试',
+      });
+    } finally {
+      setStudentsLoading(false);
+    }
+  };
+
+  const handleAddStudent = () => {
+    setEditingStudent(null);
+    setStudentForm({
+      id: '',
+      name: '',
+      studentId: '',
+      gender: '',
+    });
+    setShowStudentForm(true);
+  };
+
+  const handleEditStudent = (student: any) => {
+    setEditingStudent(student);
+    setStudentForm({
+      id: student.id,
+      name: student.name,
+      studentId: student.studentId || '',
+      gender: student.gender || '',
+    });
+    setShowStudentForm(true);
+  };
+
+  const handleDeleteStudent = async (studentId: string, studentName: string) => {
+    if (!confirm(`确定要删除学生"${studentName}"吗？此操作不可撤销！`)) {
+      return;
+    }
+
+    try {
+      const response = await apiDelete(`/api/students?id=${studentId}`);
+      const data = await response.json();
+      
+      if (data.success) {
+        toast({
+          title: '删除成功',
+        });
+        await loadStudents(selectedClass.id);
+      } else {
+        toast({
+          variant: 'destructive',
+          title: '删除失败',
+          description: data.error,
+        });
+      }
+    } catch (error) {
+      console.error('Delete failed:', error);
+      toast({
+        variant: 'destructive',
+        title: '删除失败',
+        description: '请稍后重试',
+      });
+    }
+  };
+
+  const handleSaveStudent = async () => {
+    // 验证必填字段
+    if (!studentForm.name) {
+      toast({
+        variant: 'destructive',
+        title: '请填写学生姓名',
+      });
+      return;
+    }
+
+    try {
+      const studentData = {
+        ...studentForm,
+        classId: selectedClass.id,
+        className: selectedClass.name,
+      };
+
+      if (editingStudent) {
+        // 更新学生
+        const response = await apiPut('/api/students', {
+          id: editingStudent.id,
+          ...studentData,
+        });
+        const data = await response.json();
+        
+        if (data.success) {
+          toast({
+            title: '更新成功',
+          });
+          setShowStudentForm(false);
+          await loadStudents(selectedClass.id);
+        } else {
+          toast({
+            variant: 'destructive',
+            title: '更新失败',
+            description: data.error,
+          });
+        }
+      } else {
+        // 创建学生
+        const response = await apiPost('/api/students', studentData);
+        const data = await response.json();
+        
+        if (data.success) {
+          toast({
+            title: '添加成功',
+          });
+          setShowStudentForm(false);
+          await loadStudents(selectedClass.id);
+        } else {
+          toast({
+            variant: 'destructive',
+            title: '添加失败',
+            description: data.error,
+          });
+        }
+      }
+    } catch (error) {
+      console.error('Save student failed:', error);
+      toast({
+        variant: 'destructive',
+        title: '操作失败',
+        description: '请稍后重试',
+      });
+    }
+  };
+
   // 只有校医可以访问此页面
   if (user?.role !== 'doctor') {
     return (
@@ -374,6 +538,15 @@ export default function AdminClassesPage() {
                       <TableCell className="text-right">
                         <div className="flex justify-end gap-2">
                           <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => handleViewStudents(classData)}
+                            title="查看学生"
+                          >
+                            <Eye className="h-4 w-4 mr-1" />
+                            学生
+                          </Button>
+                          <Button
                             variant="ghost"
                             size="icon"
                             onClick={() => handleEdit(classData)}
@@ -399,6 +572,147 @@ export default function AdminClassesPage() {
           </div>
         </CardContent>
       </Card>
+
+      {/* 学生管理对话框 */}
+      <Dialog open={showStudentDialog} onOpenChange={setShowStudentDialog}>
+        <DialogContent className="max-w-4xl max-h-[80vh] overflow-hidden flex flex-col">
+          <DialogHeader className="flex-shrink-0">
+            <DialogTitle className="flex items-center gap-2">
+              <Users className="h-5 w-5" />
+              {selectedClass?.name} - 学生管理 ({students.length}人)
+            </DialogTitle>
+          </DialogHeader>
+
+          <div className="flex-1 overflow-auto">
+            {/* 学生操作栏 */}
+            <div className="flex justify-between items-center mb-4 flex-shrink-0">
+              <div className="text-sm text-muted-foreground">
+                班级ID: {selectedClass?.id}
+              </div>
+              <Button onClick={handleAddStudent} size="sm">
+                <UserPlus className="h-4 w-4 mr-2" />
+                添加学生
+              </Button>
+            </div>
+
+            {/* 学生表单 */}
+            {showStudentForm && (
+              <Card className="mb-4 flex-shrink-0">
+                <CardHeader className="py-3">
+                  <CardTitle className="text-base">
+                    {editingStudent ? '编辑学生' : '添加学生'}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="py-3">
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div>
+                      <Label htmlFor="studentName">姓名 *</Label>
+                      <Input
+                        id="studentName"
+                        value={studentForm.name}
+                        onChange={(e) => setStudentForm({ ...studentForm, name: e.target.value })}
+                        placeholder="请输入学生姓名"
+                      />
+                    </div>
+                    <div>
+                      <Label htmlFor="studentId">学号</Label>
+                      <Input
+                        id="studentId"
+                        value={studentForm.studentId}
+                        onChange={(e) => setStudentForm({ ...studentForm, studentId: e.target.value })}
+                        placeholder="请输入学号"
+                      />
+                    </div>
+                    <div>
+                      <Label htmlFor="gender">性别</Label>
+                      <Select
+                        value={studentForm.gender}
+                        onValueChange={(value) => setStudentForm({ ...studentForm, gender: value })}
+                      >
+                        <SelectTrigger>
+                          <SelectValue placeholder="选择性别" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="">未知</SelectItem>
+                          <SelectItem value="男">男</SelectItem>
+                          <SelectItem value="女">女</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                  <div className="flex justify-end gap-2 mt-4">
+                    <Button variant="outline" onClick={() => setShowStudentForm(false)}>
+                      <X className="h-4 w-4 mr-1" />
+                      取消
+                    </Button>
+                    <Button onClick={handleSaveStudent}>
+                      <Save className="h-4 w-4 mr-1" />
+                      保存
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
+            {/* 学生列表 */}
+            <div className="border rounded-lg overflow-hidden">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>姓名</TableHead>
+                    <TableHead>学号</TableHead>
+                    <TableHead>性别</TableHead>
+                    <TableHead className="text-right">操作</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {studentsLoading ? (
+                    <TableRow>
+                      <TableCell colSpan={4} className="text-center py-8">
+                        加载中...
+                      </TableCell>
+                    </TableRow>
+                  ) : students.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={4} className="text-center py-8 text-muted-foreground">
+                        暂无学生数据
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    students.map((student) => (
+                      <TableRow key={student.id}>
+                        <TableCell className="font-medium">{student.name}</TableCell>
+                        <TableCell>{student.studentId || '-'}</TableCell>
+                        <TableCell>{student.gender || '-'}</TableCell>
+                        <TableCell className="text-right">
+                          <div className="flex justify-end gap-2">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => handleEditStudent(student)}
+                              title="编辑"
+                            >
+                              <Edit className="h-4 w-4" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => handleDeleteStudent(student.id, student.name)}
+                              title="删除"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
