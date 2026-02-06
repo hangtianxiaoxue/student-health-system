@@ -633,7 +633,7 @@ export default function AdminClassesPage() {
                           <SelectValue placeholder="选择性别" />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="">未知</SelectItem>
+                          <SelectItem value="未填写">未知</SelectItem>
                           <SelectItem value="男">男</SelectItem>
                           <SelectItem value="女">女</SelectItem>
                         </SelectContent>

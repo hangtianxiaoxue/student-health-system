@@ -76,8 +76,8 @@ export default function StudentManagePage() {
       // 根据用户角色筛选
       if (user?.role === 'teacher' && user.classId) {
         params.append('classId', user.classId);
-      } else if (user?.role === 'doctor' && formData.classId) {
-        // 校医可以筛选特定班级
+      } else if (user?.role === 'doctor' && formData.classId && formData.classId !== 'all') {
+        // 校医可以筛选特定班级，"all" 表示所有班级
         params.append('classId', formData.classId);
       }
 
@@ -305,7 +305,7 @@ export default function StudentManagePage() {
                     <SelectValue placeholder="所有班级" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="">所有班级</SelectItem>
+                    <SelectItem value="all">所有班级</SelectItem>
                     {classes.map((cls) => (
                       <SelectItem key={cls.id} value={cls.id}>
                         {cls.name}
