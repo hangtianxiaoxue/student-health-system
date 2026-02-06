@@ -87,17 +87,33 @@ export async function POST(request: NextRequest) {
     // 创建 session cookie
     const sessionData = JSON.stringify(sessionUser);
     const encodedData = Buffer.from(sessionData).toString('base64');
-    
+
+    console.log('Login API - Setting session cookie');
+    console.log('Login API - Session user:', sessionUser);
+    console.log('Login API - Encoded session length:', encodedData.length);
+
     const response = NextResponse.json({ success: true, user: sessionUser });
+
+    // 设置Cookie（使用Next.js的cookies方法）
     response.cookies.set(SESSION_COOKIE_NAME, encodedData, {
-      httpOnly: true, // 设置为 true，与 createSession 保持一致
+      httpOnly: true,
       secure: false, // 开发环境需要设为 false
       sameSite: 'lax',
       maxAge: SESSION_MAX_AGE,
       path: '/',
       domain: undefined, // 让浏览器自动设置
     });
-    
+
+    console.log('Login API - Cookie set successfully');
+
+    // 也可以通过Set-Cookie头设置（备用方案）
+    response.headers.append(
+      'Set-Cookie',
+      `${SESSION_COOKIE_NAME}=${encodedData}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${SESSION_MAX_AGE}`
+    );
+
+    console.log('Login API - Set-Cookie header also added');
+
     return response;
   } catch (error) {
     console.error('Login API error:', error);

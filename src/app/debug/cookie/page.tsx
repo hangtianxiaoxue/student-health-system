@@ -124,6 +124,74 @@ export default function CookieDebugPage() {
     }
   };
 
+  const testHeaders = async () => {
+    addLog('=== 测试Headers和Cookie ===');
+    addLog(`当前Cookie: ${document.cookie || '(空)'}`);
+
+    try {
+      const response = await fetch('/api/debug/headers', {
+        credentials: 'include',
+      });
+
+      const data = await response.json();
+      addLog(`响应状态: ${response.status}`);
+      addLog(`收到Cookies数量: ${data.cookies.all.length}`);
+      addLog(`Session Cookie存在: ${data.cookies.sessionCookie.exists ? '✅' : '❌'}`);
+      addLog(`Cookie Header: ${data.cookieHeader || '(空)'}`);
+      addLog(`User-Agent: ${data.userAgent || '(空)'}`);
+
+      // 检查测试Cookie是否设置成功
+      setTimeout(() => {
+        const testCookie = document.cookie.includes('test_cookie');
+        addLog(`测试Cookie设置: ${testCookie ? '✅ 成功' : '❌ 失败'}`);
+        addLog(`更新后Cookie: ${document.cookie || '(空)'}`);
+      }, 200);
+    } catch (e) {
+      addLog(`❌ 请求失败: ${(e as Error).message}`);
+    }
+  };
+
+  const testSetCookie = async () => {
+    addLog('=== 测试设置Cookie ===');
+    addLog(`当前Cookie: ${document.cookie || '(空)'}`);
+
+    try {
+      const response = await fetch('/api/debug/set-cookie', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ username: 'debug_user', role: 'doctor' }),
+      });
+
+      const data = await response.json();
+      addLog(`响应状态: ${response.status}`);
+      addLog(`响应数据: ${JSON.stringify(data, null, 2)}`);
+
+      if (data.success) {
+        addLog('✅ Cookie设置响应成功');
+      }
+
+      // 检查Cookie是否设置成功
+      setTimeout(() => {
+        const hasSession = document.cookie.includes('session=');
+        addLog(`Session Cookie设置: ${hasSession ? '✅ 成功' : '❌ 失败'}`);
+        addLog(`更新后Cookie: ${document.cookie || '(空)'}`);
+
+        // 尝试读取Cookie值
+        if (hasSession) {
+          const cookies = document.cookie.split('; ');
+          const sessionCookie = cookies.find(c => c.startsWith('session='));
+          if (sessionCookie) {
+            const value = sessionCookie.split('=')[1];
+            addLog(`Cookie值长度: ${value.length}`);
+          }
+        }
+      }, 200);
+    } catch (e) {
+      addLog(`❌ 请求失败: ${(e as Error).message}`);
+    }
+  };
+
   const clearSession = () => {
     addLog('=== 清除Session ===');
     document.cookie = 'session=; max-age=0; path=/';
@@ -197,10 +265,32 @@ export default function CookieDebugPage() {
           </CardContent>
         </Card>
 
+        {/* 测试Headers */}
+        <Card>
+          <CardHeader>
+            <CardTitle>5. 测试Headers</CardTitle>
+            <CardDescription>检查请求头和Cookie传输</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button onClick={testHeaders}>测试Headers和Cookie</Button>
+          </CardContent>
+        </Card>
+
+        {/* 测试设置Cookie */}
+        <Card>
+          <CardHeader>
+            <CardTitle>6. 测试设置Cookie</CardTitle>
+            <CardDescription>直接测试Cookie设置功能</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button onClick={testSetCookie}>测试设置Cookie</Button>
+          </CardContent>
+        </Card>
+
         {/* 清除Session */}
         <Card>
           <CardHeader>
-            <CardTitle>5. 清除Session</CardTitle>
+            <CardTitle>7. 清除Session</CardTitle>
             <CardDescription>清除登录状态</CardDescription>
           </CardHeader>
           <CardContent>
@@ -238,10 +328,12 @@ export default function CookieDebugPage() {
           </CardHeader>
           <CardContent className="space-y-2 text-sm">
             <p>1. 点击"检查Cookie支持" - 验证浏览器是否启用了Cookie</p>
-            <p>2. 点击"测试登录" - 使用测试账号登录</p>
-            <p>3. 点击"检查登录状态" - 验证Session是否正确保存</p>
-            <p>4. 点击"测试概览API" - 测试概览数据接口</p>
-            <p>5. 查看日志输出 - 了解详细的执行过程和结果</p>
+            <p>2. 点击"测试设置Cookie" - 直接测试Cookie设置功能（最简单）</p>
+            <p>3. 点击"测试登录" - 使用测试账号登录</p>
+            <p>4. 点击"检查登录状态" - 验证Session是否正确保存</p>
+            <p>5. 点击"测试概览API" - 测试概览数据接口</p>
+            <p>6. 点击"测试Headers" - 检查Cookie是否正确发送到服务器</p>
+            <p>7. 查看日志输出 - 了解详细的执行过程和结果</p>
           </CardContent>
         </Card>
       </div>
