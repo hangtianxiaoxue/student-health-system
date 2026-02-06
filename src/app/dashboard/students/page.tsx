@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { useToast } from '@/components/ui/use-toast';
 import { useAppStore } from '@/store/app';
 import { apiGet, apiPost, apiPut, apiDelete } from '@/lib/api';
-import { Users, Plus, Edit, Trash2, Save } from 'lucide-react';
+import { Users, Plus, Edit, Trash2, Save, Shield } from 'lucide-react';
 
 export default function StudentManagePage() {
   const user = useAppStore((state) => state.user);
@@ -36,6 +36,13 @@ export default function StudentManagePage() {
     loadStudents();
   }, []);
 
+  // 当班级筛选器改变时，重新加载学生列表
+  useEffect(() => {
+    if (user?.role === 'doctor' && classes.length > 0) {
+      loadStudents();
+    }
+  }, [formData.classId, classes]);
+
   // 当页面获得焦点时自动刷新（从其他页面切换回来时）
   useEffect(() => {
     const handleVisibilityChange = () => {
@@ -47,7 +54,7 @@ export default function StudentManagePage() {
 
     document.addEventListener('visibilitychange', handleVisibilityChange);
     return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
-  }, [user]);
+  }, [user, formData.classId]);
 
   const loadClasses = async () => {
     try {
@@ -65,8 +72,13 @@ export default function StudentManagePage() {
     setLoading(true);
     try {
       const params = new URLSearchParams();
+      
+      // 根据用户角色筛选
       if (user?.role === 'teacher' && user.classId) {
         params.append('classId', user.classId);
+      } else if (user?.role === 'doctor' && formData.classId) {
+        // 校医可以筛选特定班级
+        params.append('classId', formData.classId);
       }
 
       const response = await apiGet(`/api/students?${params}`);
@@ -221,20 +233,93 @@ export default function StudentManagePage() {
 
   return (
     <div className="space-y-6">
+      {/* 权限说明卡片 */}
+      <Card className="border-blue-200 bg-blue-50">
+        <CardContent className="pt-6">
+          <div className="flex items-start gap-3">
+            {user?.role === 'doctor' ? (
+              <>
+                <div className="flex-shrink-0">
+                  <div className="h-8 w-8 rounded-full bg-blue-100 flex items-center justify-center">
+                    <Shield className="h-4 w-4 text-blue-600" />
+                  </div>
+                </div>
+                <div>
+                  <h4 className="font-semibold text-blue-900">校医权限</h4>
+                  <ul className="text-sm text-blue-800 mt-2 space-y-1">
+                    <li>• 可以查看所有班级的学生</li>
+                    <li>• 可以创建任意班级的学生</li>
+                    <li>• 可以修改学生的班级</li>
+                    <li>• 可以删除任意班级的学生</li>
+                  </ul>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="flex-shrink-0">
+                  <div className="h-8 w-8 rounded-full bg-green-100 flex items-center justify-center">
+                    <Users className="h-4 w-4 text-green-600" />
+                  </div>
+                </div>
+                <div>
+                  <h4 className="font-semibold text-green-900">班主任权限</h4>
+                  <ul className="text-sm text-green-800 mt-2 space-y-1">
+                    <li>• 只能查看本班的学生</li>
+                    <li>• 只能创建本班的学生</li>
+                    <li>• 可以修改本班学生的信息（但不能修改班级）</li>
+                    <li>• 只能删除本班的学生</li>
+                  </ul>
+                </div>
+              </>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+
       <Card>
         <CardHeader>
-          <div className="flex items-center justify-between">
-            <CardTitle className="flex items-center gap-2">
-              <Users className="w-5 h-5" />
-              学生管理
-              <span className="text-sm font-normal text-muted-foreground">
-                ({students.length} 人)
-              </span>
-            </CardTitle>
-            <Button onClick={handleAdd}>
-              <Plus className="h-4 w-4 mr-2" />
-              添加学生
-            </Button>
+          <div className="space-y-4">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <CardTitle className="flex items-center gap-2">
+                <Users className="w-5 h-5" />
+                学生管理
+                <span className="text-sm font-normal text-muted-foreground">
+                  ({students.length} 人)
+                </span>
+              </CardTitle>
+              <Button onClick={handleAdd}>
+                <Plus className="h-4 w-4 mr-2" />
+                添加学生
+              </Button>
+            </div>
+
+            {/* 班级筛选器 */}
+            {user?.role === 'doctor' && (
+              <div className="flex items-center gap-2">
+                <Label>班级筛选：</Label>
+                <Select
+                  value={formData.classId}
+                  onValueChange={(value) => setFormData({ ...formData, classId: value })}
+                >
+                  <SelectTrigger className="w-[200px]">
+                    <SelectValue placeholder="所有班级" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="">所有班级</SelectItem>
+                    {classes.map((cls) => (
+                      <SelectItem key={cls.id} value={cls.id}>
+                        {cls.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+            {user?.role === 'teacher' && user.classId && (
+              <div className="text-sm text-muted-foreground">
+                当前班级：{getClassName(user.classId)}
+              </div>
+            )}
           </div>
         </CardHeader>
         <CardContent>
@@ -331,9 +416,10 @@ export default function StudentManagePage() {
               </div>
             </div>
 
-            {user?.role === 'doctor' && (
-              <div>
-                <Label>班级 *</Label>
+            <div>
+              <Label>班级 *</Label>
+              {user?.role === 'doctor' ? (
+                // 校医可以选择任意班级
                 <Select
                   value={formData.classId}
                   onValueChange={(value) => setFormData({ ...formData, classId: value })}
@@ -349,8 +435,20 @@ export default function StudentManagePage() {
                     ))}
                   </SelectContent>
                 </Select>
-              </div>
-            )}
+              ) : (
+                // 班主任只能看到本班，且不可修改
+                <Input
+                  value={getClassName(formData.classId)}
+                  disabled
+                  className="bg-muted"
+                />
+              )}
+              {user?.role === 'teacher' && (
+                <p className="text-xs text-muted-foreground mt-1">
+                  班主任只能为本班创建和修改学生
+                </p>
+              )}
+            </div>
 
             <div className="grid grid-cols-2 gap-4">
               <div>
