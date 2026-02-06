@@ -21,6 +21,7 @@ export default function OverviewPage() {
   const [stats, setStats] = useState({
     totalStudents: 0,
     todayAbnormal: 0,
+    todayLeave: 0,
     completionRate: 0,
     totalClasses: 0,
     totalTeachers: 0,
@@ -52,6 +53,15 @@ export default function OverviewPage() {
 
     document.addEventListener('visibilitychange', handleVisibilityChange);
     return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
+  }, []);
+
+  // 定时刷新数据（每分钟刷新一次）
+  useEffect(() => {
+    const interval = setInterval(() => {
+      loadOverviewData();
+    }, 60000); // 60秒 = 1分钟
+
+    return () => clearInterval(interval);
   }, []);
 
   const loadOverviewData = async () => {
@@ -109,16 +119,16 @@ export default function OverviewPage() {
           color="red"
         />
         <StatsCard
+          title="今日事假"
+          value={stats.todayLeave}
+          icon={<Activity className="h-5 w-5" />}
+          color="yellow"
+        />
+        <StatsCard
           title="完成率"
           value={`${stats.completionRate}%`}
           icon={<CheckCircle className="h-5 w-5" />}
           color="green"
-        />
-        <StatsCard
-          title="班级总数"
-          value={stats.totalClasses}
-          icon={<Building2 className="h-5 w-5" />}
-          color="purple"
         />
       </div>
 

@@ -65,9 +65,13 @@ export async function GET(request: NextRequest) {
     console.log('Overview API - Today records:', allRecords.length);
 
     // 7. 统计今日异常数
-    const abnormalStatuses = ['发热', '咳嗽', '其他异常'];
     const todayAbnormal = allRecords.filter(
-      r => abnormalStatuses.includes(r.healthStatus)
+      r => r.healthStatus === 'abnormal'
+    ).length;
+
+    // 7.5 统计今日事假数
+    const todayLeave = allRecords.filter(
+      r => r.healthStatus === 'leave'
     ).length;
 
     // 8. 计算完成率（每人每天可能有3条记录：晨检、午检、晚检）
@@ -120,12 +124,12 @@ export async function GET(request: NextRequest) {
 
       // 统计异常数
       const todayAbnormalForClass = classRecords.filter(r =>
-        abnormalStatuses.includes(r.healthStatus)
+        r.healthStatus === 'abnormal'
       ).length;
 
       // 统计事假数
       const todayLeaveForClass = classRecords.filter(r =>
-        r.leaveType === '事假'
+        r.healthStatus === 'leave'
       ).length;
 
       // 计算完成率
@@ -152,6 +156,7 @@ export async function GET(request: NextRequest) {
         stats: {
           totalStudents,
           todayAbnormal,
+          todayLeave,
           completionRate,
           totalClasses,
           totalTeachers: teachers.length,
