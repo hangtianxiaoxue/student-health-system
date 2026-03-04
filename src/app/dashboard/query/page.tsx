@@ -20,10 +20,57 @@ export default function QueryPage() {
   const [loading, setLoading] = useState(false);
   const [results, setResults] = useState<any[]>([]);
   const [classes, setClasses] = useState<Array<{ id: string; name: string }>>([]);
+  const [quickDateRange, setQuickDateRange] = useState<string>('custom');
 
   useEffect(() => {
     loadClasses();
   }, []);
+
+  // 快捷日期选择处理
+  const handleQuickDateSelect = (range: string) => {
+    setQuickDateRange(range);
+    const today = new Date();
+    
+    switch (range) {
+      case 'today':
+        setStartDate(today);
+        setEndDate(today);
+        break;
+      case 'yesterday':
+        const yesterday = new Date(today);
+        yesterday.setDate(yesterday.getDate() - 1);
+        setStartDate(yesterday);
+        setEndDate(yesterday);
+        break;
+      case 'last7days':
+        const sevenDaysAgo = new Date(today);
+        sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
+        setStartDate(sevenDaysAgo);
+        setEndDate(today);
+        break;
+      case 'last30days':
+        const thirtyDaysAgo = new Date(today);
+        thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+        setStartDate(thirtyDaysAgo);
+        setEndDate(today);
+        break;
+      case 'thisMonth':
+        const firstDayOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+        setStartDate(firstDayOfMonth);
+        setEndDate(today);
+        break;
+      case 'lastMonth':
+        const firstDayOfLastMonth = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+        const lastDayOfLastMonth = new Date(today.getFullYear(), today.getMonth(), 0);
+        setStartDate(firstDayOfLastMonth);
+        setEndDate(lastDayOfLastMonth);
+        break;
+      case 'custom':
+        setStartDate(undefined);
+        setEndDate(undefined);
+        break;
+    }
+  };
 
   const loadClasses = async () => {
     try {
@@ -162,82 +209,115 @@ export default function QueryPage() {
           <CardTitle>数据查询</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-            {/* 开始日期 */}
+          <div className="space-y-4">
+            {/* 快捷日期选择 */}
             <div className="space-y-2">
-              <Label>开始日期</Label>
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Button variant="outline" className="w-full justify-start text-left font-normal">
-                    <CalendarIcon className="mr-2 h-4 w-4" />
-                    {startDate ? format(startDate, 'yyyy-MM-dd') : '选择开始日期'}
+              <Label>快捷选择</Label>
+              <div className="flex flex-wrap gap-2">
+                {[
+                  { value: 'today', label: '今天' },
+                  { value: 'yesterday', label: '昨天' },
+                  { value: 'last7days', label: '最近7天' },
+                  { value: 'last30days', label: '最近30天' },
+                  { value: 'thisMonth', label: '本月' },
+                  { value: 'lastMonth', label: '上月' },
+                  { value: 'custom', label: '自定义' },
+                ].map((item) => (
+                  <Button
+                    key={item.value}
+                    type="button"
+                    variant={quickDateRange === item.value ? 'default' : 'outline'}
+                    size="sm"
+                    onClick={() => handleQuickDateSelect(item.value)}
+                  >
+                    {item.label}
                   </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-auto p-0" align="start">
-                  <Calendar
-                    mode="single"
-                    selected={startDate}
-                    onSelect={setStartDate}
-                    initialFocus
-                  />
-                </PopoverContent>
-              </Popover>
+                ))}
+              </div>
             </div>
 
-            {/* 结束日期 */}
-            <div className="space-y-2">
-              <Label>结束日期</Label>
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Button variant="outline" className="w-full justify-start text-left font-normal">
-                    <CalendarIcon className="mr-2 h-4 w-4" />
-                    {endDate ? format(endDate, 'yyyy-MM-dd') : '选择结束日期'}
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-auto p-0" align="start">
-                  <Calendar
-                    mode="single"
-                    selected={endDate}
-                    onSelect={setEndDate}
-                    initialFocus
-                  />
-                </PopoverContent>
-              </Popover>
-            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+              {/* 开始日期 */}
+              <div className="space-y-2">
+                <Label>开始日期</Label>
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button variant="outline" className="w-full justify-start text-left font-normal">
+                      <CalendarIcon className="mr-2 h-4 w-4" />
+                      {startDate ? format(startDate, 'yyyy-MM-dd') : '选择开始日期'}
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-0" align="start">
+                    <Calendar
+                      mode="single"
+                      selected={startDate}
+                      onSelect={(date) => {
+                        setStartDate(date);
+                        setQuickDateRange('custom');
+                      }}
+                      initialFocus
+                    />
+                  </PopoverContent>
+                </Popover>
+              </div>
 
-            {/* 班级选择 */}
-            <div className="space-y-2">
-              <Label>选择班级</Label>
-              <Select value={selectedClass} onValueChange={setSelectedClass}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {classes.map((cls) => (
-                    <SelectItem key={cls.id} value={cls.id}>
-                      {cls.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+              {/* 结束日期 */}
+              <div className="space-y-2">
+                <Label>结束日期</Label>
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button variant="outline" className="w-full justify-start text-left font-normal">
+                      <CalendarIcon className="mr-2 h-4 w-4" />
+                      {endDate ? format(endDate, 'yyyy-MM-dd') : '选择结束日期'}
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-0" align="start">
+                    <Calendar
+                      mode="single"
+                      selected={endDate}
+                      onSelect={(date) => {
+                        setEndDate(date);
+                        setQuickDateRange('custom');
+                      }}
+                      initialFocus
+                    />
+                  </PopoverContent>
+                </Popover>
+              </div>
 
-            {/* 健康状况 */}
-            <div className="space-y-2">
-              <Label>健康状况</Label>
-              <Select value={healthStatus} onValueChange={setHealthStatus}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">全部</SelectItem>
-                  <SelectItem value="normal">正常</SelectItem>
-                  <SelectItem value="abnormal">异常</SelectItem>
-                  <SelectItem value="leave">事假</SelectItem>
-                </SelectContent>
-              </Select>
+              {/* 班级选择 */}
+              <div className="space-y-2">
+                <Label>选择班级</Label>
+                <Select value={selectedClass} onValueChange={setSelectedClass}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {classes.map((cls) => (
+                      <SelectItem key={cls.id} value={cls.id}>
+                        {cls.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {/* 健康状况 */}
+              <div className="space-y-2">
+                <Label>健康状况</Label>
+                <Select value={healthStatus} onValueChange={setHealthStatus}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">全部</SelectItem>
+                    <SelectItem value="normal">正常</SelectItem>
+                    <SelectItem value="abnormal">异常</SelectItem>
+                    <SelectItem value="leave">事假</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
-          </div>
 
           <div className="mt-4 flex gap-2">
             <Button onClick={handleSearch}>
@@ -249,6 +329,7 @@ export default function QueryPage() {
               导出结果
             </Button>
           </div>
+        </div>
         </CardContent>
       </Card>
 

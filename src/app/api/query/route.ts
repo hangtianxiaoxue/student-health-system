@@ -46,12 +46,41 @@ export async function POST(request: NextRequest) {
     // 获取所有班级
     const allClasses = await classManager.getAllClasses();
 
-    // 获取健康记录
-    const healthRecords = await healthRecordManager.getHealthRecords({
+    // 构建健康记录查询条件
+    const recordConditions: any = {
       limit: 100000,
-    });
+    };
 
-    // 过滤健康记录
+    // 添加日期范围过滤（使用数据库查询优化性能）
+    if (startDate || endDate) {
+      const dateRange: { start: Date; end: Date } = {} as any;
+      
+      if (startDate) {
+        // 将开始日期设置为当天的 00:00:00
+        const start = new Date(startDate);
+        start.setHours(0, 0, 0, 0);
+        dateRange.start = start;
+      }
+      
+      if (endDate) {
+        // 将结束日期设置为当天的 23:59:59.999
+        const end = new Date(endDate);
+        end.setHours(23, 59, 59, 999);
+        dateRange.end = end;
+      }
+      
+      if (startDate || endDate) {
+        recordConditions.filters = {
+          ...recordConditions.filters,
+          dateRange,
+        };
+      }
+    }
+
+    // 获取健康记录
+    const healthRecords = await healthRecordManager.getHealthRecords(recordConditions);
+
+    // 过滤健康记录（班级和健康状况过滤）
     let filteredRecords = healthRecords;
 
     // 按班级过滤
@@ -62,20 +91,6 @@ export async function POST(request: NextRequest) {
       // 校医查询全部班级，需要确保有学生数据
       const allStudentIds = students.map(s => s.id);
       filteredRecords = filteredRecords.filter(record => allStudentIds.includes(record.studentId));
-    }
-
-    // 按日期范围过滤
-    if (startDate || endDate) {
-      filteredRecords = filteredRecords.filter(record => {
-        const recordDate = new Date(record.date);
-        const start = startDate ? new Date(startDate) : null;
-        const end = endDate ? new Date(endDate) : null;
-
-        if (start && recordDate < start) return false;
-        if (end && recordDate > end) return false;
-
-        return true;
-      });
     }
 
     // 按健康状况过滤
