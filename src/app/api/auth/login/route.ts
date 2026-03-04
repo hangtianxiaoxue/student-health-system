@@ -20,11 +20,34 @@ export async function POST(request: NextRequest) {
     
     // 班主任登录：通过姓名查找用户，密码统一为123456
     if (role === 'teacher') {
+      console.log('[Teacher Login] Searching for teacher with name:', username);
+      
       // 通过姓名查找用户
       const teachers = await userManager.searchUsers(username);
+      console.log('[Teacher Login] Found users:', teachers.length);
+      console.log('[Teacher Login] User details:', teachers.map(u => ({ 
+        id: u.id, 
+        username: u.username, 
+        name: u.name, 
+        role: u.role,
+        isActive: u.isActive 
+      })));
+      
       const teacher = teachers.find(u => u.role === 'teacher' && u.name === username);
       
+      console.log('[Teacher Login] Matched teacher:', teacher ? 'YES' : 'NO');
+      if (teacher) {
+        console.log('[Teacher Login] Matched teacher details:', { 
+          id: teacher.id, 
+          name: teacher.name, 
+          role: teacher.role,
+          isActive: teacher.isActive,
+          classId: teacher.classId 
+        });
+      }
+      
       if (!teacher) {
+        console.log('[Teacher Login] No teacher found with name:', username);
         return NextResponse.json(
           { success: false, error: '班主任姓名不存在' },
           { status: 401 }

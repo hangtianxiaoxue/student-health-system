@@ -143,6 +143,34 @@ export default function LoginPage() {
                   '登录'
                 )}
               </Button>
+
+              {loginType === 'teacher' && error?.includes('班主任姓名不存在') && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full text-xs"
+                  onClick={async () => {
+                    try {
+                      const response = await fetch('/api/admin/create-test-teacher', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ name: username }),
+                      });
+                      const data = await response.json();
+                      if (data.success) {
+                        setError('');
+                        alert(`测试班主任账号创建成功！\n姓名：${data.user.name}\n密码：123456`);
+                      } else {
+                        alert(`创建失败：${data.error}`);
+                      }
+                    } catch (err) {
+                      alert('创建失败：网络错误');
+                    }
+                  }}
+                >
+                  创建测试班主任账号
+                </Button>
+              )}
             </form>
 
             <div className="mt-6 pt-4 border-t">
@@ -155,9 +183,15 @@ export default function LoginPage() {
                     校医：用户名 admin / 密码 admin123
                   </p>
                 ) : (
-                  <p className="text-xs text-muted-foreground text-center">
-                    班主任：用户名为班主任姓名 / 统一密码 123456
-                  </p>
+                  <>
+                    <p className="text-xs text-muted-foreground text-center mb-2">
+                      班主任：用户名为班主任姓名 / 统一密码 123456
+                    </p>
+                    <p className="text-xs text-orange-600 text-center font-medium">
+                      提示：如果显示"班主任姓名不存在"，请先使用校医账号登录，
+                      在"班主任管理"中创建班主任账号
+                    </p>
+                  </>
                 )}
               </div>
             </div>

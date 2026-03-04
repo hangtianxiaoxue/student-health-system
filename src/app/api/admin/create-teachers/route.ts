@@ -64,7 +64,6 @@ export async function POST(request: NextRequest) {
         // 密码为手机号后六位
         const password = phone.slice(-6);
         const user = await userManager.createUser({
-          id: uuidv4(),
           username: name,
           password, // userManager.createUser 会自动哈希密码
           role: 'teacher',
