@@ -18,60 +18,72 @@ export async function POST(request: NextRequest) {
       );
     }
     
-    // 手动验证用户
-    const user = await userManager.getUserByUsername(username);
-    
-    if (!user) {
-      return NextResponse.json(
-        { success: false, error: '用户名或密码错误' },
-        { status: 401 }
-      );
-    }
-    
-    if (!user.isActive) {
-      return NextResponse.json(
-        { success: false, error: '账号已被禁用' },
-        { status: 401 }
-      );
-    }
-    
-    // 检查角色是否匹配
-    if (user.role !== role) {
-      return NextResponse.json(
-        { success: false, error: '角色不匹配' },
-        { status: 401 }
-      );
-    }
-    
-    // 对于班主任，验证班级
+    // 班主任登录：通过姓名查找用户，密码统一为123456
     if (role === 'teacher') {
-      if (!user.classId) {
+      // 通过姓名查找用户
+      const teachers = await userManager.searchUsers(username);
+      const teacher = teachers.find(u => u.role === 'teacher' && u.name === username);
+      
+      if (!teacher) {
         return NextResponse.json(
-          { success: false, error: '该账号未绑定班级' },
+          { success: false, error: '班主任姓名不存在' },
           { status: 401 }
         );
       }
-      if (!classId) {
+      
+      if (!teacher.isActive) {
         return NextResponse.json(
-          { success: false, error: '请选择班级' },
-          { status: 400 }
-        );
-      }
-      if (user.classId !== classId) {
-        return NextResponse.json(
-          { success: false, error: '班级不匹配' },
+          { success: false, error: '账号已被禁用' },
           { status: 401 }
         );
       }
-    }
-    
-    const isValidPassword = await verifyPassword(password, user.password);
-    
-    if (!isValidPassword) {
-      return NextResponse.json(
-        { success: false, error: '用户名或密码错误' },
-        { status: 401 }
-      );
+      
+      // 验证统一密码
+      if (password !== '123456') {
+        return NextResponse.json(
+          { success: false, error: '密码错误' },
+          { status: 401 }
+        );
+      }
+      
+      // 使用找到的teacher用户
+      var user = teacher;
+    } else {
+      // 校医登录：通过用户名查找并验证密码
+      const dbUser = await userManager.getUserByUsername(username);
+      
+      if (!dbUser) {
+        return NextResponse.json(
+          { success: false, error: '用户名或密码错误' },
+          { status: 401 }
+        );
+      }
+      
+      if (!dbUser.isActive) {
+        return NextResponse.json(
+          { success: false, error: '账号已被禁用' },
+          { status: 401 }
+        );
+      }
+      
+      // 检查角色是否匹配
+      if (dbUser.role !== role) {
+        return NextResponse.json(
+          { success: false, error: '角色不匹配' },
+          { status: 401 }
+        );
+      }
+      
+      const isValidPassword = await verifyPassword(password, dbUser.password);
+      
+      if (!isValidPassword) {
+        return NextResponse.json(
+          { success: false, error: '用户名或密码错误' },
+          { status: 401 }
+        );
+      }
+      
+      var user = dbUser;
     }
     
     // 创建 session 用户对象

@@ -19,46 +19,16 @@ export default function LoginPage() {
   const [loginType, setLoginType] = useState<'doctor' | 'teacher'>('doctor');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-  const [classId, setClassId] = useState('');
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const [classes, setClasses] = useState<Array<{ id: string; name: string }>>([]);
-  const [isLoadingClasses, setIsLoadingClasses] = useState(false);
-
-  // 加载班级列表
-  useEffect(() => {
-    loadClasses();
-  }, []);
-
-  const loadClasses = async () => {
-    setIsLoadingClasses(true);
-    try {
-      const response = await fetch('/api/classes');
-      const data = await response.json();
-      if (data.success) {
-        setClasses(data.data);
-      }
-    } catch (error) {
-      console.error('Failed to load classes:', error);
-    } finally {
-      setIsLoadingClasses(false);
-    }
-  };
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     setIsLoading(true);
 
-    // 验证班主任登录时必须选择班级
-    if (loginType === 'teacher' && !classId) {
-      setError('请选择班级');
-      setIsLoading(false);
-      return;
-    }
-
     try {
-      console.log('Login request:', { username, role: loginType, classId });
+      console.log('Login request:', { username, role: loginType });
       
       const response = await fetch('/api/auth/login', {
         method: 'POST',
@@ -68,7 +38,6 @@ export default function LoginPage() {
           username,
           password,
           role: loginType,
-          classId: loginType === 'teacher' ? classId : undefined,
         }),
       });
 
@@ -121,7 +90,6 @@ export default function LoginPage() {
             className="w-full"
             onValueChange={(value) => {
               setLoginType(value as 'doctor' | 'teacher');
-              setClassId('');
               setError('');
             }}
           >
@@ -131,63 +99,27 @@ export default function LoginPage() {
             </TabsList>
 
             <form onSubmit={handleLogin} className="space-y-4">
-              {loginType === 'doctor' && (
-                <div className="space-y-2">
-                  <Label htmlFor="doctor-username">用户名</Label>
-                  <Input
-                    id="doctor-username"
-                    type="text"
-                    placeholder="请输入用户名"
-                    value={username}
-                    onChange={(e) => setUsername(e.target.value)}
-                    disabled={isLoading}
-                    required
-                  />
-                </div>
-              )}
-
-              {loginType === 'teacher' && (
-                <>
-                  <div className="space-y-2">
-                    <Label htmlFor="teacher-username">班主任姓名</Label>
-                    <Input
-                      id="teacher-username"
-                      type="text"
-                      placeholder="请输入班主任姓名"
-                      value={username}
-                      onChange={(e) => setUsername(e.target.value)}
-                      disabled={isLoading}
-                      required
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="class">班级</Label>
-                    <Select value={classId} onValueChange={setClassId} required>
-                      <SelectTrigger id="class">
-                        <SelectValue placeholder="请选择班级" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {classes.map((cls) => (
-                          <SelectItem key={cls.id} value={cls.id}>
-                            {cls.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </>
-              )}
+              <div className="space-y-2">
+                <Label htmlFor="username">
+                  {loginType === 'doctor' ? '用户名' : '班主任姓名'}
+                </Label>
+                <Input
+                  id="username"
+                  type="text"
+                  placeholder={loginType === 'doctor' ? '请输入用户名' : '请输入班主任姓名'}
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  disabled={isLoading}
+                  required
+                />
+              </div>
 
               <div className="space-y-2">
                 <Label htmlFor="password">密码</Label>
                 <Input
                   id="password"
                   type="password"
-                  placeholder={
-                    loginType === 'doctor'
-                      ? '请输入密码'
-                      : '请输入手机号后六位'
-                  }
+                  placeholder="请输入密码"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   disabled={isLoading}
@@ -224,7 +156,7 @@ export default function LoginPage() {
                   </p>
                 ) : (
                   <p className="text-xs text-muted-foreground text-center">
-                    班主任：用户名为班主任姓名 / 密码为手机号后六位
+                    班主任：用户名为班主任姓名 / 统一密码 123456
                   </p>
                 )}
               </div>
