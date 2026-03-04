@@ -317,43 +317,58 @@ export default function HealthRecordsPage() {
       const dateStr = format(selectedDate, 'yyyy-MM-dd');
       const checkTypes = checkType === 'all' ? ['morning', 'noon', 'evening'] : [checkType];
 
+      console.log('[批量填充] 开始执行', { checkType, dateStr, selectedClass });
+
       let totalSuccess = 0;
       let totalUpdated = 0;
+      let totalSkipped = 0;
 
       for (const type of checkTypes) {
+        console.log(`[批量填充] 正在处理 ${type}...`);
         const response = await apiPost('/api/health-records/bulk-fill', {
           classId: selectedClass === 'all' ? 'all' : selectedClass,
           date: dateStr,
           checkType: type,
         });
 
+        if (!response.ok) {
+          const errorText = await response.text();
+          console.error(`[批量填充] HTTP错误 ${response.status}:`, errorText);
+          throw new Error(`HTTP ${response.status}: ${errorText}`);
+        }
+
         const result = await response.json();
+        console.log(`[批量填充] ${type} 结果:`, result);
 
         if (result.success) {
-          totalSuccess += result.successCount;
-          totalUpdated += result.updatedCount;
+          totalSuccess += result.successCount || 0;
+          totalUpdated += result.updatedCount || 0;
+          totalSkipped += result.skippedCount || 0;
         } else {
           toast({
             variant: 'destructive',
             title: '批量填充失败',
             description: result.error || '请稍后重试',
           });
+          setBulkFilling(false);
           return;
         }
       }
 
+      console.log('[批量填充] 完成', { totalSuccess, totalUpdated, totalSkipped });
+
       toast({
         title: '批量填充成功',
-        description: `成功 ${totalSuccess} 条，更新 ${totalUpdated} 条`,
+        description: `成功 ${totalSuccess} 条，更新 ${totalUpdated} 条${totalSkipped > 0 ? `，跳过 ${totalSkipped} 条` : ''}`,
       });
 
       await loadStudentsAndRecords();
     } catch (error) {
-      console.error('Bulk fill normal failed:', error);
+      console.error('[批量填充] 异常:', error);
       toast({
         variant: 'destructive',
         title: '批量填充失败',
-        description: '请稍后重试',
+        description: error instanceof Error ? error.message : '请稍后重试',
       });
     } finally {
       setBulkFilling(false);
@@ -529,7 +544,7 @@ export default function HealthRecordsPage() {
             </div>
 
             {/* 批量填充按钮 - 仅校医可见 */}
-            {user?.role === 'doctor' && (
+            {user?.role === 'doctor' ? (
               <div className="space-y-2">
                 <Label>批量填充</Label>
                 <div className="flex gap-2">
@@ -578,6 +593,13 @@ export default function HealthRecordsPage() {
                       '晚检填充'
                     )}
                   </Button>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                <Label>批量填充</Label>
+                <div className="text-sm text-muted-foreground">
+                  {user ? `当前角色：${user.role === 'teacher' ? '班主任' : user.role}（仅校医可用）` : '未登录'}
                 </div>
               </div>
             )}
