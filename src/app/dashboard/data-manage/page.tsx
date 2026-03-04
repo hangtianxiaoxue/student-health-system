@@ -130,39 +130,31 @@ export default function DataManagePage() {
         '班主任电话',
       ];
       
-      // 构建记录映射：studentId -> checkType -> record
-      const recordsMap = new Map<string, Map<string, any>>();
+      // 按学生分组，找到每个学生每个checkType的最新记录
+      const studentLatestRecords = new Map<string, Map<string, any>>();
       records.forEach(record => {
-        if (!recordsMap.has(record.studentId)) {
-          recordsMap.set(record.studentId, new Map());
+        if (!studentLatestRecords.has(record.studentId)) {
+          studentLatestRecords.set(record.studentId, new Map());
         }
-        recordsMap.get(record.studentId)!.set(record.checkType, record);
+        
+        const checkTypeMap = studentLatestRecords.get(record.studentId)!;
+        const existingRecord = checkTypeMap.get(record.checkType);
+        
+        // 如果没有现有记录，或者当前记录的日期更新，则使用当前记录
+        if (!existingRecord || new Date(record.date) > new Date(existingRecord.date)) {
+          checkTypeMap.set(record.checkType, record);
+        }
       });
 
-      // 按学生分组，每个学生一行
-      const studentRecordMap = new Map<string, any>();
-      students.forEach(student => {
-        studentRecordMap.set(student.id, {
-          classId: student.classId,
-          className: classMap.get(student.classId) || student.classId,
-          name: student.name,
-          gender: student.gender,
-          guardianName: student.guardianName,
-          guardianPhone1: student.guardianPhone1,
-          headTeacherName: student.headTeacherName,
-          headTeacherPhone: student.headTeacherPhone,
-        });
-      });
-
-      // 按学生汇总记录
+      // 按学生汇总记录（使用学生列表，确保所有学生都被包含）
       const recordRows: any[] = [];
-      recordsMap.forEach((checkTypeMap, studentId) => {
-        const studentInfo = studentRecordMap.get(studentId);
-        if (!studentInfo) return;
+      students.forEach(student => {
+        const className = classMap.get(student.classId) || student.classId;
+        const checkTypeMap = studentLatestRecords.get(student.id);
 
-        const morningRecord = checkTypeMap.get('morning');
-        const noonRecord = checkTypeMap.get('noon');
-        const eveningRecord = checkTypeMap.get('evening');
+        const morningRecord = checkTypeMap?.get('morning');
+        const noonRecord = checkTypeMap?.get('noon');
+        const eveningRecord = checkTypeMap?.get('evening');
 
         const getHealthStatusText = (status?: string) => {
           if (!status) return '未检测';
@@ -170,9 +162,9 @@ export default function DataManagePage() {
         };
 
         recordRows.push([
-          studentInfo.className,
-          studentInfo.name,
-          studentInfo.gender,
+          className,
+          student.name,
+          student.gender,
           getHealthStatusText(morningRecord?.healthStatus),
           morningRecord?.symptoms || '',
           morningRecord?.disposition || '',
@@ -182,10 +174,10 @@ export default function DataManagePage() {
           getHealthStatusText(eveningRecord?.healthStatus),
           eveningRecord?.symptoms || '',
           eveningRecord?.disposition || '',
-          studentInfo.guardianName,
-          studentInfo.guardianPhone1,
-          studentInfo.headTeacherName,
-          studentInfo.headTeacherPhone,
+          student.guardianName,
+          student.guardianPhone1,
+          student.headTeacherName,
+          student.headTeacherPhone,
         ]);
       });
 
