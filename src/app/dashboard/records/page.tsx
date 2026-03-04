@@ -367,13 +367,27 @@ export default function HealthRecordsPage() {
       const classIdParam = selectedClass === 'all' ? '' : `classId=${selectedClass}`;
       const url = `/api/health-records/export?date=${dateStr}${classIdParam ? `&${classIdParam}` : ''}`;
       
+      // 使用fetch获取文件，确保正确携带cookies
+      const response = await apiGet(url);
+      
+      if (!response.ok) {
+        throw new Error('导出请求失败');
+      }
+
+      // 获取blob数据
+      const blob = await response.blob();
+      
       // 创建下载链接
+      const downloadUrl = window.URL.createObjectURL(blob);
       const link = document.createElement('a');
-      link.href = url;
+      link.href = downloadUrl;
       link.download = `晨午晚检记录_${dateStr}.xlsx`;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
+      
+      // 释放URL对象
+      window.URL.revokeObjectURL(downloadUrl);
 
       toast({
         title: '导出成功',
