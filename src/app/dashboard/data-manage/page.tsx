@@ -3,10 +3,16 @@
 import { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Download, Upload, Database, BarChart3, Trash2, Users, Settings, HardDrive, RefreshCw } from 'lucide-react';
+import { Label } from '@/components/ui/label';
+import { Calendar } from '@/components/ui/calendar';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Download, Upload, Database, BarChart3, Trash2, Users, Settings, HardDrive, RefreshCw, CalendarIcon } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 import { apiGet, apiPost, apiDelete } from '@/lib/api';
 import * as XLSX from 'xlsx';
+import { format } from 'date-fns';
+import { zhCN } from 'date-fns/locale';
 
 export default function DataManagePage() {
   const [stats, setStats] = useState({
@@ -16,6 +22,10 @@ export default function DataManagePage() {
     storageSize: '0 KB',
   });
   const [isLoading, setIsLoading] = useState(false);
+  // 日期范围选择
+  const [dateFilterEnabled, setDateFilterEnabled] = useState(false);
+  const [startDate, setStartDate] = useState<Date | undefined>(undefined);
+  const [endDate, setEndDate] = useState<Date | undefined>(undefined);
   const { toast } = useToast();
 
   useEffect(() => {
@@ -55,6 +65,26 @@ export default function DataManagePage() {
   };
 
   const handleExportAll = async () => {
+    // 验证日期范围
+    if (dateFilterEnabled) {
+      if (!startDate || !endDate) {
+        toast({
+          variant: 'destructive',
+          title: '日期不完整',
+          description: '请选择开始日期和结束日期',
+        });
+        return;
+      }
+      if (startDate > endDate) {
+        toast({
+          variant: 'destructive',
+          title: '日期范围错误',
+          description: '开始日期不能晚于结束日期',
+        });
+        return;
+      }
+    }
+
     setIsLoading(true);
     try {
       // 获取班级信息
@@ -73,7 +103,18 @@ export default function DataManagePage() {
       const recordsData = await recordsRes.json();
 
       const students = studentsData.success ? studentsData.data : [];
-      const records = recordsData.success ? recordsData.data : [];
+      let records = recordsData.success ? recordsData.data : [];
+
+      // 根据日期范围筛选记录
+      if (dateFilterEnabled && startDate && endDate) {
+        const startTime = new Date(startDate).setHours(0, 0, 0, 0);
+        const endTime = new Date(endDate).setHours(23, 59, 59, 999);
+        
+        records = records.filter(record => {
+          const recordTime = new Date(record.date).getTime();
+          return recordTime >= startTime && recordTime <= endTime;
+        });
+      }
 
       // 创建工作簿
       const workbook = XLSX.utils.book_new();
@@ -220,15 +261,20 @@ export default function DataManagePage() {
       XLSX.utils.book_append_sheet(workbook, classSheet, '班级数据');
 
       // 导出信息工作表
+      const exportDateInfo = dateFilterEnabled && startDate && endDate
+        ? `${format(startDate, 'yyyy-MM-dd')} 至 ${format(endDate, 'yyyy-MM-dd')}`
+        : '全部数据';
+
       const infoData = [
         ['导出时间', new Date().toISOString()],
+        ['导出范围', exportDateInfo],
         ['学生数量', students.length],
         ['健康记录数量', records.length],
         ['班级数量', classes.length],
         ['', ''],
-        ['说明', '此文件包含系统的所有数据，包括学生、健康记录和班级信息'],
+        ['说明', '此文件包含系统的数据，包括学生、健康记录和班级信息'],
         ['学生数据', '包含所有学生的基本信息'],
-        ['健康记录', '包含所有学生的健康检查记录'],
+        ['健康记录', '包含指定日期范围内的健康检查记录'],
         ['班级数据', '包含所有班级的信息']
       ];
       const infoSheet = XLSX.utils.aoa_to_sheet(infoData);
@@ -247,13 +293,25 @@ export default function DataManagePage() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `健康系统数据备份_${new Date().toISOString().split('T')[0]}.xlsx`;
+
+      // 根据日期范围生成文件名
+      let fileName: string;
+      if (dateFilterEnabled && startDate && endDate) {
+        fileName = `健康系统数据_${format(startDate, 'yyyyMMdd')}_${format(endDate, 'yyyyMMdd')}.xlsx`;
+      } else {
+        fileName = `健康系统数据备份_${new Date().toISOString().split('T')[0]}.xlsx`;
+      }
+      a.download = fileName;
       a.click();
       URL.revokeObjectURL(url);
 
+      const rangeText = dateFilterEnabled && startDate && endDate
+        ? `（${format(startDate, 'yyyy-MM-dd')} 至 ${format(endDate, 'yyyy-MM-dd')}）`
+        : '';
+
       toast({
         title: '导出成功',
-        description: `已导出 ${students.length} 名学生、${records.length} 条健康记录和 ${classes.length} 个班级的数据`,
+        description: `已导出 ${students.length} 名学生、${records.length} 条健康记录和 ${classes.length} 个班级的数据${rangeText}`,
       });
     } catch (error) {
       console.error('Export failed:', error);
@@ -419,6 +477,64 @@ export default function DataManagePage() {
           <CardTitle>数据备份</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
+          {/* 日期范围选择 */}
+          <div className="space-y-4 border-b pb-4">
+            <div className="flex items-center space-x-2">
+              <Checkbox
+                id="dateFilter"
+                checked={dateFilterEnabled}
+                onCheckedChange={(checked) => setDateFilterEnabled(checked as boolean)}
+              />
+              <Label htmlFor="dateFilter" className="cursor-pointer">
+                按日期范围筛选导出
+              </Label>
+            </div>
+
+            {dateFilterEnabled && (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label>开始日期</Label>
+                  <Popover>
+                    <PopoverTrigger asChild>
+                      <Button variant="outline" className="w-full justify-start text-left font-normal">
+                        <CalendarIcon className="mr-2 h-4 w-4" />
+                        {startDate ? format(startDate, 'yyyy-MM-dd') : '选择开始日期'}
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-auto p-0" align="start">
+                      <Calendar
+                        mode="single"
+                        selected={startDate}
+                        onSelect={setStartDate}
+                        initialFocus
+                      />
+                    </PopoverContent>
+                  </Popover>
+                </div>
+
+                <div className="space-y-2">
+                  <Label>结束日期</Label>
+                  <Popover>
+                    <PopoverTrigger asChild>
+                      <Button variant="outline" className="w-full justify-start text-left font-normal">
+                        <CalendarIcon className="mr-2 h-4 w-4" />
+                        {endDate ? format(endDate, 'yyyy-MM-dd') : '选择结束日期'}
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-auto p-0" align="start">
+                      <Calendar
+                        mode="single"
+                        selected={endDate}
+                        onSelect={setEndDate}
+                        initialFocus
+                      />
+                    </PopoverContent>
+                  </Popover>
+                </div>
+              </div>
+            )}
+          </div>
+
           <Button onClick={handleExportAll} disabled={isLoading}>
             <Download className="h-4 w-4 mr-2" />
             导出所有数据
