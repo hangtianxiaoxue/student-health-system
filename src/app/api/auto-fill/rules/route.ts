@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { autoFillRuleManager } from '@/storage/database';
+import { autoFillRuleManager, studentManager } from '@/storage/database';
 import { getSession, canAccessAllData } from '@/lib/session';
 
 export async function GET() {
@@ -43,6 +43,17 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
+    
+    // 验证选择的班级是否有学生
+    if (body.classIds && body.classIds.length > 0) {
+      const totalStudents = await studentManager.getStudentsByClasses(body.classIds);
+      if (totalStudents.length === 0) {
+        return NextResponse.json(
+          { success: false, error: '所选班级没有学生，请先导入学生数据' },
+          { status: 400 }
+        );
+      }
+    }
     
     // 处理 dates 字段：可能是 Date 对象数组或字符串数组
     const dates = body.dates ? body.dates.map((d: Date | string) => {
