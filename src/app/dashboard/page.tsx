@@ -8,7 +8,7 @@ import HealthRecordsPage from './records/page';
 import QueryPage from './query/page';
 import ImportPage from './import/page';
 import AutoFillPage from './auto-fill/page';
-import AutoExportPage from './auto-export/page';
+
 import DataManagePage from './data-manage/page';
 import OfflinePage from './offline/page';
 import AdminTeachersPage from './admin/teachers/page';
@@ -43,8 +43,6 @@ export default function DashboardPage() {
         return <ImportPage />;
       case 'auto-fill':
         return <AutoFillPage />;
-      case 'auto-export':
-        return <AutoExportPage />;
       case 'data-manage':
         return <DataManagePage />;
       case 'admin-users':

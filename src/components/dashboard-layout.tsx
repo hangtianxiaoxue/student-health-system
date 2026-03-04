@@ -65,7 +65,6 @@ export default function DashboardLayout({
     { value: 'import', label: '数据导入', icon: FileUp },
     { value: 'auto-fill', label: '自动填充', icon: Settings },
     { value: 'records', label: '晨午晚检', icon: Activity },
-    { value: 'auto-export', label: '自动导出', icon: Download },
     { value: 'query', label: '数据查询', icon: Search },
     { value: 'data-manage', label: '数据管理', icon: Database },
     { value: 'admin-users', label: '用户管理', icon: Users },
