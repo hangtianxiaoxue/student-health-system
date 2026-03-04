@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Download, Upload, Database, BarChart3, Trash2, Users, Settings, HardDrive, RefreshCw } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 import { apiGet, apiPost, apiDelete } from '@/lib/api';
+import * as XLSX from 'xlsx';
 
 export default function DataManagePage() {
   const [stats, setStats] = useState({
@@ -56,6 +57,13 @@ export default function DataManagePage() {
   const handleExportAll = async () => {
     setIsLoading(true);
     try {
+      // 获取班级信息
+      const classesRes = await apiGet('/api/classes');
+      const classesData = await classesRes.json();
+      const classes = classesData.success ? classesData.data : [];
+      const classMap = new Map(classes.map(c => [c.id, c.name]));
+
+      // 获取学生和记录数据
       const [studentsRes, recordsRes] = await Promise.all([
         apiGet('/api/students'),
         apiGet('/api/health-records'),
@@ -66,32 +74,141 @@ export default function DataManagePage() {
 
       const students = studentsData.success ? studentsData.data : [];
       const records = recordsData.success ? recordsData.data : [];
-      
-      const data = {
-        exportTime: new Date().toISOString(),
-        students,
-        records,
-      };
 
-      const blob = new Blob([JSON.stringify(data, null, 2)], {
-        type: 'application/json',
+      // 创建工作簿
+      const workbook = XLSX.utils.book_new();
+
+      // 学生数据工作表
+      const studentHeaders = [
+        '学号', '姓名', '性别', '出生日期', '班级', '监护人姓名', '监护人电话1', '监护人电话2', '班主任姓名', '班主任电话'
+      ];
+      const studentRows = students.map(s => [
+        s.studentNumber || '',
+        s.name || '',
+        s.gender || '',
+        s.birthDate || '',
+        classMap.get(s.classId) || s.classId || '',
+        s.guardianName || '',
+        s.guardianPhone1 || '',
+        s.guardianPhone2 || '',
+        s.headTeacherName || '',
+        s.headTeacherPhone || ''
+      ]);
+      const studentData = [studentHeaders, ...studentRows];
+      const studentSheet = XLSX.utils.aoa_to_sheet(studentData);
+      studentSheet['!cols'] = [
+        { wch: 15 }, // 学号
+        { wch: 10 }, // 姓名
+        { wch: 6 },  // 性别
+        { wch: 12 }, // 出生日期
+        { wch: 12 }, // 班级
+        { wch: 12 }, // 监护人姓名
+        { wch: 18 }, // 监护人电话1
+        { wch: 18 }, // 监护人电话2
+        { wch: 12 }, // 班主任姓名
+        { wch: 14 }  // 班主任电话
+      ];
+      XLSX.utils.book_append_sheet(workbook, studentSheet, '学生数据');
+
+      // 健康记录数据工作表
+      const recordHeaders = [
+        '日期', '检查类型', '学生ID', '学生姓名', '班级', '健康状况', '症状', '处置', '检查人', '是否自动填充', '创建时间'
+      ];
+      
+      // 构建学生ID到姓名的映射
+      const studentMap = new Map(students.map(s => [s.id, { name: s.name, className: classMap.get(s.classId) || s.classId }]));
+
+      const recordRows = records.map(r => {
+        const studentInfo = studentMap.get(r.studentId);
+        return [
+          r.date ? new Date(r.date).toISOString().split('T')[0] : '',
+          r.checkType === 'morning' ? '晨检' : r.checkType === 'noon' ? '午检' : '晚检',
+          r.studentId || '',
+          studentInfo?.name || '',
+          studentInfo?.className || '',
+          r.healthStatus === 'normal' ? '正常' : r.healthStatus === 'abnormal' ? '异常' : r.healthStatus === 'leave' ? '事假' : '',
+          r.symptoms || '',
+          r.disposition || '',
+          r.checkedBy || '',
+          r.isAutoFill ? '是' : '否',
+          r.createdAt ? new Date(r.createdAt).toISOString() : ''
+        ];
+      });
+      const recordData = [recordHeaders, ...recordRows];
+      const recordSheet = XLSX.utils.aoa_to_sheet(recordData);
+      recordSheet['!cols'] = [
+        { wch: 12 }, // 日期
+        { wch: 8 },  // 检查类型
+        { wch: 36 }, // 学生ID
+        { wch: 10 }, // 学生姓名
+        { wch: 12 }, // 班级
+        { wch: 8 },  // 健康状况
+        { wch: 30 }, // 症状
+        { wch: 20 }, // 处置
+        { wch: 36 }, // 检查人
+        { wch: 8 },  // 是否自动填充
+        { wch: 24 }  // 创建时间
+      ];
+      XLSX.utils.book_append_sheet(workbook, recordSheet, '健康记录');
+
+      // 班级数据工作表
+      const classHeaders = ['班级ID', '班级名称', '创建时间'];
+      const classRows = classes.map(c => [
+        c.id || '',
+        c.name || '',
+        c.createdAt ? new Date(c.createdAt).toISOString() : ''
+      ]);
+      const classData = [classHeaders, ...classRows];
+      const classSheet = XLSX.utils.aoa_to_sheet(classData);
+      classSheet['!cols'] = [
+        { wch: 36 }, // 班级ID
+        { wch: 12 }, // 班级名称
+        { wch: 24 }  // 创建时间
+      ];
+      XLSX.utils.book_append_sheet(workbook, classSheet, '班级数据');
+
+      // 导出信息工作表
+      const infoData = [
+        ['导出时间', new Date().toISOString()],
+        ['学生数量', students.length],
+        ['健康记录数量', records.length],
+        ['班级数量', classes.length],
+        ['', ''],
+        ['说明', '此文件包含系统的所有数据，包括学生、健康记录和班级信息'],
+        ['学生数据', '包含所有学生的基本信息'],
+        ['健康记录', '包含所有学生的健康检查记录'],
+        ['班级数据', '包含所有班级的信息']
+      ];
+      const infoSheet = XLSX.utils.aoa_to_sheet(infoData);
+      XLSX.utils.book_append_sheet(workbook, infoSheet, '导出信息');
+
+      // 生成buffer
+      const buffer = XLSX.write(workbook, {
+        bookType: 'xlsx',
+        type: 'buffer',
+      }) as Buffer;
+
+      // 创建blob并下载
+      const blob = new Blob([buffer], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `health-tracking-backup-${new Date().toISOString().split('T')[0]}.json`;
+      a.download = `健康系统数据备份_${new Date().toISOString().split('T')[0]}.xlsx`;
       a.click();
       URL.revokeObjectURL(url);
 
       toast({
         title: '导出成功',
-        description: '所有数据已导出',
+        description: `已导出 ${students.length} 名学生、${records.length} 条健康记录和 ${classes.length} 个班级的数据`,
       });
     } catch (error) {
+      console.error('Export failed:', error);
       toast({
         variant: 'destructive',
         title: '导出失败',
-        description: '请稍后重试',
+        description: error instanceof Error ? error.message : '请稍后重试',
       });
     } finally {
       setIsLoading(false);

@@ -371,33 +371,45 @@ export default function HealthRecordsPage() {
       const response = await apiGet(url);
       
       if (!response.ok) {
-        throw new Error('导出请求失败');
+        const errorText = await response.text();
+        console.error('Export failed:', response.status, errorText);
+        throw new Error(`导出请求失败: ${response.status}`);
       }
 
-      // 获取blob数据
+      // 获取blob数据，明确指定MIME类型
       const blob = await response.blob();
       
+      // 确保blob类型正确
+      const xlsxBlob = new Blob([blob], { 
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' 
+      });
+      
       // 创建下载链接
-      const downloadUrl = window.URL.createObjectURL(blob);
+      const downloadUrl = window.URL.createObjectURL(xlsxBlob);
       const link = document.createElement('a');
       link.href = downloadUrl;
       link.download = `晨午晚检记录_${dateStr}.xlsx`;
+      
+      // 添加到DOM，触发下载，然后移除
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
       
-      // 释放URL对象
-      window.URL.revokeObjectURL(downloadUrl);
+      // 释放URL对象（延迟释放，确保下载完成）
+      setTimeout(() => {
+        window.URL.revokeObjectURL(downloadUrl);
+      }, 100);
 
       toast({
         title: '导出成功',
+        description: '正在下载EXCEL文件...',
       });
     } catch (error) {
       console.error('Export failed:', error);
       toast({
         variant: 'destructive',
         title: '导出失败',
-        description: '请稍后重试',
+        description: (error as Error).message || '请稍后重试',
       });
     }
   };
