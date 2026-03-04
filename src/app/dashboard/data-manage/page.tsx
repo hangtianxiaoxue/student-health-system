@@ -110,44 +110,104 @@ export default function DataManagePage() {
       ];
       XLSX.utils.book_append_sheet(workbook, studentSheet, '学生数据');
 
-      // 健康记录数据工作表
+      // 健康记录数据工作表（按晨午晚检记录页面的格式）
       const recordHeaders = [
-        '日期', '检查类型', '学生ID', '学生姓名', '班级', '健康状况', '症状', '处置', '检查人', '是否自动填充', '创建时间'
+        '班级',
+        '学生姓名',
+        '性别',
+        '晨检状态',
+        '晨检症状',
+        '晨检处置',
+        '午检状态',
+        '午检症状',
+        '午检处置',
+        '晚检状态',
+        '晚检症状',
+        '晚检处置',
+        '监护人',
+        '监护人电话',
+        '班主任姓名',
+        '班主任电话',
       ];
       
-      // 构建学生ID到姓名的映射
-      const studentMap = new Map(students.map(s => [s.id, { name: s.name, className: classMap.get(s.classId) || s.classId }]));
-
-      const recordRows = records.map(r => {
-        const studentInfo = studentMap.get(r.studentId);
-        return [
-          r.date ? new Date(r.date).toISOString().split('T')[0] : '',
-          r.checkType === 'morning' ? '晨检' : r.checkType === 'noon' ? '午检' : '晚检',
-          r.studentId || '',
-          studentInfo?.name || '',
-          studentInfo?.className || '',
-          r.healthStatus === 'normal' ? '正常' : r.healthStatus === 'abnormal' ? '异常' : r.healthStatus === 'leave' ? '事假' : '',
-          r.symptoms || '',
-          r.disposition || '',
-          r.checkedBy || '',
-          r.isAutoFill ? '是' : '否',
-          r.createdAt ? new Date(r.createdAt).toISOString() : ''
-        ];
+      // 构建记录映射：studentId -> checkType -> record
+      const recordsMap = new Map<string, Map<string, any>>();
+      records.forEach(record => {
+        if (!recordsMap.has(record.studentId)) {
+          recordsMap.set(record.studentId, new Map());
+        }
+        recordsMap.get(record.studentId)!.set(record.checkType, record);
       });
+
+      // 按学生分组，每个学生一行
+      const studentRecordMap = new Map<string, any>();
+      students.forEach(student => {
+        studentRecordMap.set(student.id, {
+          classId: student.classId,
+          className: classMap.get(student.classId) || student.classId,
+          name: student.name,
+          gender: student.gender,
+          guardianName: student.guardianName,
+          guardianPhone1: student.guardianPhone1,
+          headTeacherName: student.headTeacherName,
+          headTeacherPhone: student.headTeacherPhone,
+        });
+      });
+
+      // 按学生汇总记录
+      const recordRows: any[] = [];
+      recordsMap.forEach((checkTypeMap, studentId) => {
+        const studentInfo = studentRecordMap.get(studentId);
+        if (!studentInfo) return;
+
+        const morningRecord = checkTypeMap.get('morning');
+        const noonRecord = checkTypeMap.get('noon');
+        const eveningRecord = checkTypeMap.get('evening');
+
+        const getHealthStatusText = (status?: string) => {
+          if (!status) return '未检测';
+          return status === 'normal' ? '正常' : status === 'abnormal' ? '异常' : status === 'leave' ? '事假' : status;
+        };
+
+        recordRows.push([
+          studentInfo.className,
+          studentInfo.name,
+          studentInfo.gender,
+          getHealthStatusText(morningRecord?.healthStatus),
+          morningRecord?.symptoms || '',
+          morningRecord?.disposition || '',
+          getHealthStatusText(noonRecord?.healthStatus),
+          noonRecord?.symptoms || '',
+          noonRecord?.disposition || '',
+          getHealthStatusText(eveningRecord?.healthStatus),
+          eveningRecord?.symptoms || '',
+          eveningRecord?.disposition || '',
+          studentInfo.guardianName,
+          studentInfo.guardianPhone1,
+          studentInfo.headTeacherName,
+          studentInfo.headTeacherPhone,
+        ]);
+      });
+
       const recordData = [recordHeaders, ...recordRows];
       const recordSheet = XLSX.utils.aoa_to_sheet(recordData);
       recordSheet['!cols'] = [
-        { wch: 12 }, // 日期
-        { wch: 8 },  // 检查类型
-        { wch: 36 }, // 学生ID
-        { wch: 10 }, // 学生姓名
         { wch: 12 }, // 班级
-        { wch: 8 },  // 健康状况
-        { wch: 30 }, // 症状
-        { wch: 20 }, // 处置
-        { wch: 36 }, // 检查人
-        { wch: 8 },  // 是否自动填充
-        { wch: 24 }  // 创建时间
+        { wch: 10 }, // 学生姓名
+        { wch: 6 },  // 性别
+        { wch: 8 },  // 晨检状态
+        { wch: 20 }, // 晨检症状
+        { wch: 20 }, // 晨检处置
+        { wch: 8 },  // 午检状态
+        { wch: 20 }, // 午检症状
+        { wch: 20 }, // 午检处置
+        { wch: 8 },  // 晚检状态
+        { wch: 20 }, // 晚检症状
+        { wch: 20 }, // 晚检处置
+        { wch: 12 }, // 监护人
+        { wch: 18 }, // 监护人电话
+        { wch: 10 }, // 班主任姓名
+        { wch: 14 }  // 班主任电话
       ];
       XLSX.utils.book_append_sheet(workbook, recordSheet, '健康记录');
 
