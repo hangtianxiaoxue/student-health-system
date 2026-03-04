@@ -124,6 +124,7 @@ export async function POST(request: NextRequest) {
 
         return {
           id: record.id,
+          studentId: record.studentId,
           date: new Date(record.date).toISOString().split('T')[0],
           className: classData?.name || student.classId,
           studentName: student.name,

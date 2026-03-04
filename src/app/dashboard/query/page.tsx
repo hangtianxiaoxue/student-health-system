@@ -118,7 +118,7 @@ export default function QueryPage() {
         return;
       }
 
-      // 准备导出数据
+      // 准备导出数据（按学生+日期分组）
       const exportData = [
         [
           '日期',
@@ -126,25 +126,35 @@ export default function QueryPage() {
           '学生姓名',
           '监护人',
           '联系电话',
-          '检查类型',
-          '健康状况',
-          '症状',
-          '处理情况',
+          '晨检状态',
+          '晨检症状',
+          '晨检处置',
+          '午检状态',
+          '午检症状',
+          '午检处置',
+          '晚检状态',
+          '晚检症状',
+          '晚检处置',
           '班主任姓名',
           '班主任电话',
         ],
-        ...results.map((result) => [
-          result.date,
-          result.className,
-          result.studentName,
-          result.guardianName,
-          result.guardianPhone,
-          result.checkType,
-          result.healthStatus,
-          result.symptoms,
-          result.disposition,
-          result.headTeacherName,
-          result.headTeacherPhone,
+        ...groupedResults.map((group) => [
+          group.date,
+          group.className,
+          group.studentName,
+          group.guardianName,
+          group.guardianPhone,
+          group.morning?.healthStatus || '未检测',
+          group.morning?.symptoms || '',
+          group.morning?.disposition || '',
+          group.noon?.healthStatus || '未检测',
+          group.noon?.symptoms || '',
+          group.noon?.disposition || '',
+          group.evening?.healthStatus || '未检测',
+          group.evening?.symptoms || '',
+          group.evening?.disposition || '',
+          group.headTeacherName,
+          group.headTeacherPhone,
         ]),
       ];
 
@@ -158,10 +168,15 @@ export default function QueryPage() {
         { wch: 10 }, // 学生姓名
         { wch: 12 }, // 监护人
         { wch: 18 }, // 联系电话
-        { wch: 8 },  // 检查类型
-        { wch: 8 },  // 健康状况
-        { wch: 20 }, // 症状
-        { wch: 20 }, // 处理情况
+        { wch: 8 },  // 晨检状态
+        { wch: 20 }, // 晨检症状
+        { wch: 20 }, // 晨检处置
+        { wch: 8 },  // 午检状态
+        { wch: 20 }, // 午检症状
+        { wch: 20 }, // 午检处置
+        { wch: 8 },  // 晚检状态
+        { wch: 20 }, // 晚检症状
+        { wch: 20 }, // 晚检处置
         { wch: 10 }, // 班主任姓名
         { wch: 14 }, // 班主任电话
       ];
@@ -186,14 +201,52 @@ export default function QueryPage() {
     }
   };
 
+  // 对查询结果进行分组，按学生+日期分组
+  const groupResultsByStudentAndDate = () => {
+    const groups = new Map<string, any>();
+    
+    results.forEach((record) => {
+      const key = `${record.studentId}_${record.date}`;
+      if (!groups.has(key)) {
+        groups.set(key, {
+          studentId: record.studentId,
+          studentName: record.studentName,
+          className: record.className,
+          guardianName: record.guardianName,
+          guardianPhone: record.guardianPhone,
+          headTeacherName: record.headTeacherName,
+          headTeacherPhone: record.headTeacherPhone,
+          date: record.date,
+          morning: null,
+          noon: null,
+          evening: null,
+        });
+      }
+      
+      const group = groups.get(key);
+      if (record.checkType === '晨检') {
+        group.morning = record;
+      } else if (record.checkType === '午检') {
+        group.noon = record;
+      } else if (record.checkType === '晚检') {
+        group.evening = record;
+      }
+    });
+    
+    return Array.from(groups.values());
+  };
+
+  const groupedResults = groupResultsByStudentAndDate();
+
   const getHealthStatusBadge = (status: string) => {
     const statusConfig = {
       '正常': { className: 'bg-green-100 text-green-800' },
       '异常': { className: 'bg-red-100 text-red-800' },
       '事假': { className: 'bg-yellow-100 text-yellow-800' },
+      '未检测': { className: 'bg-gray-100 text-gray-800' },
     };
     
-    const config = statusConfig[status as keyof typeof statusConfig] || statusConfig['正常'];
+    const config = statusConfig[status as keyof typeof statusConfig] || statusConfig['未检测'];
     
     return (
       <span className={`px-2 py-1 rounded-full text-xs font-medium ${config.className}`}>
@@ -337,7 +390,7 @@ export default function QueryPage() {
       {results.length > 0 && (
         <Card>
           <CardHeader>
-            <CardTitle>查询结果 ({results.length})</CardTitle>
+            <CardTitle>查询结果 ({groupedResults.length} 条记录)</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="overflow-x-auto">
@@ -349,26 +402,61 @@ export default function QueryPage() {
                     <th className="text-left p-3 font-medium">姓名</th>
                     <th className="text-left p-3 font-medium hidden md:table-cell">监护人</th>
                     <th className="text-left p-3 font-medium hidden lg:table-cell">联系电话</th>
-                    <th className="text-center p-3 font-medium">检查类型</th>
-                    <th className="text-center p-3 font-medium">健康状况</th>
-                    <th className="text-left p-3 font-medium hidden xl:table-cell">症状</th>
-                    <th className="text-left p-3 font-medium hidden xl:table-cell">处理情况</th>
+                    <th className="text-center p-3 font-medium">晨检</th>
+                    <th className="text-center p-3 font-medium">午检</th>
+                    <th className="text-center p-3 font-medium">晚检</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {results.map((result, index) => (
+                  {groupedResults.map((group, index) => (
                     <tr key={index} className="border-b hover:bg-muted/50">
-                      <td className="p-3">{result.date}</td>
-                      <td className="p-3">{result.className}</td>
-                      <td className="p-3 font-medium">{result.studentName}</td>
-                      <td className="p-3 hidden md:table-cell">{result.guardianName}</td>
-                      <td className="p-3 hidden lg:table-cell">{result.guardianPhone}</td>
-                      <td className="p-3 text-center">{result.checkType}</td>
+                      <td className="p-3">{group.date}</td>
+                      <td className="p-3">{group.className}</td>
+                      <td className="p-3 font-medium">{group.studentName}</td>
+                      <td className="p-3 hidden md:table-cell">{group.guardianName}</td>
+                      <td className="p-3 hidden lg:table-cell">{group.guardianPhone}</td>
                       <td className="p-3 text-center">
-                        {getHealthStatusBadge(result.healthStatus)}
+                        {group.morning ? (
+                          <div className="space-y-1">
+                            {getHealthStatusBadge(group.morning.healthStatus)}
+                            {group.morning.symptoms && (
+                              <p className="text-xs text-red-600 truncate max-w-24" title={group.morning.symptoms}>
+                                {group.morning.symptoms}
+                              </p>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="text-muted-foreground text-sm">-</span>
+                        )}
                       </td>
-                      <td className="p-3 hidden xl:table-cell">{result.symptoms || '-'}</td>
-                      <td className="p-3 hidden xl:table-cell">{result.disposition || '-'}</td>
+                      <td className="p-3 text-center">
+                        {group.noon ? (
+                          <div className="space-y-1">
+                            {getHealthStatusBadge(group.noon.healthStatus)}
+                            {group.noon.symptoms && (
+                              <p className="text-xs text-red-600 truncate max-w-24" title={group.noon.symptoms}>
+                                {group.noon.symptoms}
+                              </p>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="text-muted-foreground text-sm">-</span>
+                        )}
+                      </td>
+                      <td className="p-3 text-center">
+                        {group.evening ? (
+                          <div className="space-y-1">
+                            {getHealthStatusBadge(group.evening.healthStatus)}
+                            {group.evening.symptoms && (
+                              <p className="text-xs text-red-600 truncate max-w-24" title={group.evening.symptoms}>
+                                {group.evening.symptoms}
+                              </p>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="text-muted-foreground text-sm">-</span>
+                        )}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
