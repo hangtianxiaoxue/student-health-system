@@ -79,7 +79,7 @@ export async function POST(request: NextRequest) {
               healthStatus: defaultHealthStatus,
               disposition: defaultDisposition,
               checkedBy: user.id,
-              isAutoFill: true,  // 保持自动填充标记
+              symptoms: defaultHealthStatus === 'normal' ? null : existingRecord.symptoms,  // 正常时清除症状
             });
             updatedCount++;
           } else {

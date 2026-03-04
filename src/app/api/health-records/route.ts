@@ -192,6 +192,8 @@ export async function PUT(request: NextRequest) {
     const updatedData = {
       ...updateData,
       isAutoFill: false,  // 标记为手动修改的记录
+      // 如果健康状态为正常，清除症状
+      symptoms: updateData.healthStatus === 'normal' ? null : updateData.symptoms,
     };
 
     const updatedRecord = await healthRecordManager.updateHealthRecord(id, updatedData);

@@ -208,14 +208,17 @@ export default function HealthRecordsPage() {
         updateData.symptoms = editingRecord.symptoms;
         updateData.disposition = editingRecord.disposition;
       } else if (editingRecord.healthStatus === 'leave') {
-        // 事假时，只需要设置处置状况
+        // 事假时，只需要设置处置状况，清除症状
         updateData.disposition = '事假';
+        updateData.symptoms = null;
       } else if (editingRecord.healthStatus === 'normal' && editingRecord.notes) {
-        // 正常时，可以保存备注到 disposition
+        // 正常时，可以保存备注到 disposition，清除症状
         updateData.disposition = editingRecord.notes;
+        updateData.symptoms = null;
       } else if (editingRecord.healthStatus === 'normal') {
-        // 正常且没有备注时，设置默认处置
+        // 正常且没有备注时，设置默认处置，清除症状
         updateData.disposition = '正常';
+        updateData.symptoms = null;
       }
 
       let response;
