@@ -29,9 +29,16 @@ export async function POST(request: NextRequest) {
     }
 
     // 获取班级中的所有学生
-    const students = await studentManager.getStudents({
-      filters: { classId },
-    });
+    let students;
+    if (classId === 'all') {
+      // 获取所有班级的所有学生
+      students = await studentManager.getStudents({ limit: 100000 });
+    } else {
+      // 获取指定班级的学生
+      students = await studentManager.getStudents({
+        filters: { classId },
+      });
+    }
 
     if (students.length === 0) {
       return NextResponse.json(
