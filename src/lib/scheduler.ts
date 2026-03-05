@@ -132,6 +132,7 @@ async function executeAutoFill(checkType: 'morning' | 'noon' | 'evening') {
                 disposition: '正常',
                 symptoms: '',
                 checkedBy: doctorUser.id,
+                isAutoFill: true,  // 保持自动填充标记
               });
               ruleUpdated++;
             } else {

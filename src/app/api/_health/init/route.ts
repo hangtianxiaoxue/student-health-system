@@ -4,6 +4,7 @@ import { ensureServiceInitialized } from '@/lib/service-init';
 /**
  * 全局初始化中间件
  * 在服务启动后第一次请求时自动初始化定时任务
+ * 不需要认证，用于服务启动时自动初始化
  */
 export async function GET(request: NextRequest) {
   try {
@@ -24,4 +25,11 @@ export async function GET(request: NextRequest) {
       { status: 500 }
     );
   }
+}
+
+/**
+ * POST方法也可以触发初始化
+ */
+export async function POST(request: NextRequest) {
+  return GET(request);
 }
