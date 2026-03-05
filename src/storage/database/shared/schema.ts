@@ -333,6 +333,7 @@ export const updateHealthRecordSchema = createCoercedInsertSchema(healthRecords)
     disposition: true,
     isChecked: true,
     checkedBy: true,
+    isAutoFill: true,  // 添加 isAutoFill 字段，支持更新自动填充标记
   })
   .partial();
 

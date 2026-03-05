@@ -85,7 +85,7 @@ export async function POST(request: NextRequest) {
           } else {
             // 跳过手动填写的记录，不覆盖
             skippedCount++;
-            skippedRecords.push(`${student.name} (${student.studentNumber})`);
+            skippedRecords.push(`${student.name} (ID: ${student.id})`);
           }
         } else {
           // 创建新记录，标记为自动填充

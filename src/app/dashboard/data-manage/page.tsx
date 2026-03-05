@@ -91,7 +91,7 @@ export default function DataManagePage() {
       const classesRes = await apiGet('/api/classes');
       const classesData = await classesRes.json();
       const classes = classesData.success ? classesData.data : [];
-      const classMap = new Map(classes.map(c => [c.id, c.name]));
+      const classMap = new Map(classes.map((c: { id: string; name: string }) => [c.id, c.name]));
 
       // 获取学生和记录数据
       const [studentsRes, recordsRes] = await Promise.all([
@@ -110,7 +110,7 @@ export default function DataManagePage() {
         const startTime = new Date(startDate).setHours(0, 0, 0, 0);
         const endTime = new Date(endDate).setHours(23, 59, 59, 999);
         
-        records = records.filter(record => {
+        records = records.filter((record: { date: string }) => {
           const recordTime = new Date(record.date).getTime();
           return recordTime >= startTime && recordTime <= endTime;
         });
@@ -121,13 +121,22 @@ export default function DataManagePage() {
 
       // 学生数据工作表
       const studentHeaders = [
-        '学号', '姓名', '性别', '出生日期', '班级', '监护人姓名', '监护人电话1', '监护人电话2', '班主任姓名', '班主任电话'
+        'ID', '姓名', '性别', '班级', '监护人姓名', '监护人电话1', '监护人电话2', '班主任姓名', '班主任电话'
       ];
-      const studentRows = students.map(s => [
-        s.studentNumber || '',
+      const studentRows = students.map((s: {
+        id: string;
+        name: string;
+        gender: string;
+        classId: string;
+        guardianName: string;
+        guardianPhone1: string;
+        guardianPhone2: string | null;
+        headTeacherName: string;
+        headTeacherPhone: string;
+      }) => [
+        s.id || '',
         s.name || '',
         s.gender || '',
-        s.birthDate || '',
         classMap.get(s.classId) || s.classId || '',
         s.guardianName || '',
         s.guardianPhone1 || '',
@@ -138,10 +147,9 @@ export default function DataManagePage() {
       const studentData = [studentHeaders, ...studentRows];
       const studentSheet = XLSX.utils.aoa_to_sheet(studentData);
       studentSheet['!cols'] = [
-        { wch: 15 }, // 学号
+        { wch: 36 }, // ID
         { wch: 10 }, // 姓名
         { wch: 6 },  // 性别
-        { wch: 12 }, // 出生日期
         { wch: 12 }, // 班级
         { wch: 12 }, // 监护人姓名
         { wch: 18 }, // 监护人电话1
@@ -173,7 +181,7 @@ export default function DataManagePage() {
       
       // 按学生分组，找到每个学生每个checkType的最新记录
       const studentLatestRecords = new Map<string, Map<string, any>>();
-      records.forEach(record => {
+      records.forEach((record: { studentId: string; checkType: string; date: string }) => {
         if (!studentLatestRecords.has(record.studentId)) {
           studentLatestRecords.set(record.studentId, new Map());
         }
@@ -189,7 +197,16 @@ export default function DataManagePage() {
 
       // 按学生汇总记录（使用学生列表，确保所有学生都被包含）
       const recordRows: any[] = [];
-      students.forEach(student => {
+      students.forEach((student: {
+        id: string;
+        classId: string;
+        name: string;
+        gender: string;
+        guardianName: string;
+        guardianPhone1: string;
+        headTeacherName: string;
+        headTeacherPhone: string;
+      }) => {
         const className = classMap.get(student.classId) || student.classId;
         const checkTypeMap = studentLatestRecords.get(student.id);
 
@@ -246,7 +263,7 @@ export default function DataManagePage() {
 
       // 班级数据工作表
       const classHeaders = ['班级ID', '班级名称', '创建时间'];
-      const classRows = classes.map(c => [
+      const classRows = classes.map((c: { id: string; name: string; createdAt: string }) => [
         c.id || '',
         c.name || '',
         c.createdAt ? new Date(c.createdAt).toISOString() : ''
@@ -287,7 +304,7 @@ export default function DataManagePage() {
       }) as Buffer;
 
       // 创建blob并下载
-      const blob = new Blob([buffer], {
+      const blob = new Blob([new Uint8Array(buffer)], {
         type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       });
       const url = URL.createObjectURL(blob);

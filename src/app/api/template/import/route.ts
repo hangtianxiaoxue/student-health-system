@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+import { NextResponse, NextRequest } from 'next/server';
 import * as XLSX from 'xlsx';
 import { getSession } from '@/lib/session';
 
@@ -91,7 +91,7 @@ export async function GET(request: NextRequest) {
     }) as Buffer;
 
     // 返回文件
-    return new NextResponse(buffer, {
+    return new NextResponse(new Uint8Array(buffer), {
       status: 200,
       headers: new Headers({
         'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',

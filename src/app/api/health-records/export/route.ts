@@ -142,7 +142,7 @@ export async function GET(request: NextRequest) {
     const fileName = `晨午晚检记录_${dateStr}.xlsx`;
     const encodedFileName = encodeURIComponent(fileName);
 
-    return new NextResponse(buffer, {
+    return new NextResponse(new Uint8Array(buffer), {
       status: 200,
       headers: new Headers({
         'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
