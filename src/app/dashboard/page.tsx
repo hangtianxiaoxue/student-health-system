@@ -23,6 +23,13 @@ export default function DashboardPage() {
   const user = useAppStore((state) => state.user);
   const router = useRouter();
 
+  // 根据用户角色设置默认标签页
+  useEffect(() => {
+    if (user) {
+      setActiveTab(user.role === 'doctor' ? 'overview' : 'records');
+    }
+  }, [user]);
+
   useEffect(() => {
     if (!user) {
       router.push('/login');
