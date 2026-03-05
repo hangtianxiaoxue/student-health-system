@@ -4,7 +4,6 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import DashboardLayout from '@/components/dashboard-layout';
 import OverviewPage from './overview/page';
-import ClassOverviewPage from './class-overview/page';
 import HealthRecordsPage from './records/page';
 import QueryPage from './query/page';
 import ImportPage from './import/page';
@@ -20,16 +19,9 @@ import ProfilePage from './profile/page';
 import { useAppStore } from '@/store/app';
 
 export default function DashboardPage() {
-  const [activeTab, setActiveTab] = useState('class-overview');
+  const [activeTab, setActiveTab] = useState('overview');
   const user = useAppStore((state) => state.user);
   const router = useRouter();
-
-  // 根据用户角色设置默认标签页
-  useEffect(() => {
-    if (user) {
-      setActiveTab(user.role === 'doctor' ? 'overview' : 'class-overview');
-    }
-  }, [user]);
 
   useEffect(() => {
     if (!user) {
@@ -41,8 +33,6 @@ export default function DashboardPage() {
     switch (activeTab) {
       case 'overview':
         return <OverviewPage />;
-      case 'class-overview':
-        return <ClassOverviewPage />;
       case 'students':
         return <StudentManagePage />;
       case 'records':
