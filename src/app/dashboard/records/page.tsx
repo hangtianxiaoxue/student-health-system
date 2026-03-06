@@ -98,6 +98,13 @@ export default function HealthRecordsPage() {
   };
 
   const loadStudentsAndRecords = async () => {
+    console.log('[数据加载] 开始加载数据...');
+    console.log('[数据加载] 参数:', {
+      selectedDate: format(selectedDate, 'yyyy-MM-dd'),
+      selectedClass,
+      searchName,
+    });
+
     setLoading(true);
     try {
       const dateStr = format(selectedDate, 'yyyy-MM-dd');
@@ -108,6 +115,9 @@ export default function HealthRecordsPage() {
         ...(searchName && { name: searchName }),
       });
       
+      console.log('[数据加载] 学生查询参数:', studentParams.toString());
+      console.log('[数据加载] 记录查询日期:', dateStr);
+      
       const [studentsRes, recordsRes] = await Promise.all([
         apiGet(`/api/students?${studentParams}`),
         apiGet(`/api/health-records?date=${dateStr}`),
@@ -116,6 +126,9 @@ export default function HealthRecordsPage() {
       const studentsData = await studentsRes.json();
       const recordsData = await recordsRes.json();
 
+      console.log('[数据加载] 学生响应:', studentsData);
+      console.log('[数据加载] 记录响应:', recordsData);
+
       if (!studentsData.success) {
         throw new Error('获取学生列表失败');
       }
@@ -123,12 +136,20 @@ export default function HealthRecordsPage() {
       // 构建学生记录映射
       const recordsByStudent = new Map<string, Map<'morning' | 'noon' | 'evening', HealthRecord>>();
       if (recordsData.success) {
+        console.log('[数据加载] 构建记录映射，记录数:', recordsData.data.length);
         recordsData.data.forEach((record: HealthRecord) => {
           if (!recordsByStudent.has(record.studentId)) {
             recordsByStudent.set(record.studentId, new Map());
           }
           recordsByStudent.get(record.studentId)!.set(record.checkType, record);
+          console.log('[数据加载] 学生记录:', {
+            studentId: record.studentId,
+            checkType: record.checkType,
+            healthStatus: record.healthStatus,
+          });
         });
+      } else {
+        console.error('[数据加载] 记录查询失败:', recordsData);
       }
 
       // 组合学生和记录数据
@@ -152,6 +173,8 @@ export default function HealthRecordsPage() {
         };
       });
 
+      console.log('[数据加载] 组合后的学生数:', studentsWithRecords.length);
+
       // 排序：有异常记录的学生排在前面
       studentsWithRecords.sort((a, b) => {
         const getAbnormalCount = (s: StudentWithRecords) => {
@@ -164,7 +187,9 @@ export default function HealthRecordsPage() {
         return getAbnormalCount(b) - getAbnormalCount(a);
       });
 
+      console.log('[数据加载] 更新状态...');
       setStudents(studentsWithRecords);
+      console.log('[数据加载] 数据加载完成');
     } catch (error) {
       console.error('Failed to load records:', error);
       toast({
@@ -320,12 +345,12 @@ export default function HealthRecordsPage() {
   const bulkFillNormal = async (checkType: 'morning' | 'noon' | 'evening' | 'all') => {
     console.log('[批量填充] 开始执行，checkType:', checkType);
 
-    if (!confirm('确定要将所有学生设置为正常吗？此操作将覆盖现有记录。')) {
-      console.log('[批量填充] 用户取消操作');
-      return;
-    }
+    // 立即显示反馈
+    toast({
+      title: '正在处理...',
+      description: '批量填充中，请稍候',
+    });
 
-    console.log('[批量填充] 用户确认，开始填充');
     setBulkFilling(true);
 
     try {
@@ -381,8 +406,14 @@ export default function HealthRecordsPage() {
       });
 
       console.log('[批量填充] 开始刷新数据...');
-      await loadStudentsAndRecords();
-      console.log('[批量填充] 数据刷新完成');
+      // 强制刷新数据，不等待 Promise（确保 UI 立即更新）
+      loadStudentsAndRecords().then(() => {
+        console.log('[批量填充] 数据刷新完成');
+        toast({
+          title: '数据已更新',
+          description: '晨午晚检记录已刷新',
+        });
+      });
     } catch (error) {
       console.error('[批量填充] 异常:', error);
       toast({
@@ -544,6 +575,40 @@ export default function HealthRecordsPage() {
                   />
                 </PopoverContent>
               </Popover>
+            </div>
+
+            {/* 刷新按钮 */}
+            <div className="space-y-2">
+              <Label>刷新数据</Label>
+              <Button
+                onClick={() => {
+                  toast({
+                    title: '正在刷新...',
+                    description: '请稍候',
+                  });
+                  loadStudentsAndRecords().then(() => {
+                    toast({
+                      title: '刷新成功',
+                      description: '数据已更新',
+                    });
+                  });
+                }}
+                disabled={loading}
+                variant="outline"
+                className="w-full"
+              >
+                {loading ? (
+                  <>
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    刷新中...
+                  </>
+                ) : (
+                  <>
+                    <Loader2 className="h-4 w-4 mr-2" />
+                    手动刷新
+                  </>
+                )}
+              </Button>
             </div>
 
             {/* 班级选择 */}
