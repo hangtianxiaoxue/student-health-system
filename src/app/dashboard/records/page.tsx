@@ -55,6 +55,13 @@ export default function HealthRecordsPage() {
   const [editingRecord, setEditingRecord] = useState<any>(null);
   const { toast } = useToast();
 
+  // 调试：打印用户信息
+  useEffect(() => {
+    console.log('[晨午晚检] 当前用户信息:', user);
+    console.log('[晨午晚检] 用户角色:', user?.role);
+    console.log('[晨午晚检] 是否校医:', user?.role === 'doctor');
+  }, [user]);
+
   useEffect(() => {
     loadClasses();
   }, []);
@@ -495,6 +502,23 @@ export default function HealthRecordsPage() {
 
   return (
     <div className="space-y-6">
+      {/* 调试信息 */}
+      {process.env.NODE_ENV === 'development' && (
+        <Card className="border-yellow-500 bg-yellow-50">
+          <CardHeader>
+            <CardTitle className="text-sm text-yellow-800">调试信息</CardTitle>
+          </CardHeader>
+          <CardContent className="text-xs space-y-1 text-yellow-900">
+            <div>用户ID: {user?.id || '无'}</div>
+            <div>用户名: {user?.username || '无'}</div>
+            <div>角色: {user?.role || '无'}</div>
+            <div>班级ID: {user?.classId || '无'}</div>
+            <div>是否校医: {String(user?.role === 'doctor')}</div>
+            <div>是否班主任: {String(user?.role === 'teacher')}</div>
+          </CardContent>
+        </Card>
+      )}
+
       <Card>
         <CardHeader>
           <CardTitle>晨午晚检记录</CardTitle>
