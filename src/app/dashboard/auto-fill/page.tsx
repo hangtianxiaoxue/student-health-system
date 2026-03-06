@@ -58,7 +58,7 @@ export default function AutoFillPage() {
             let total = 0;
             // 为每个班级获取学生数量
             for (const classId of rule.classIds) {
-              const response = await fetch(`/api/students?classId=${classId}`);
+              const response = await fetch(`/api/students?classId=${classId}&skipPermissionCheck=true`);
               const data = await response.json();
               if (data.success) {
                 total += data.data.length;
@@ -86,7 +86,7 @@ export default function AutoFillPage() {
         const classesWithCount = await Promise.all(
           data.data.map(async (cls: { id: string; name: string }) => {
             try {
-              const studentResponse = await fetch(`/api/students?classId=${cls.id}`);
+              const studentResponse = await fetch(`/api/students?classId=${cls.id}&skipPermissionCheck=true`);
               const studentData = await studentResponse.json();
               return {
                 ...cls,
