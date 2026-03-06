@@ -342,6 +342,7 @@ export default function HealthRecordsPage() {
   };
 
   // 批量填充为正常
+  // 批量填充为正常
   const bulkFillNormal = async (checkType: 'morning' | 'noon' | 'evening' | 'all') => {
     console.log('[批量填充] 开始执行，checkType:', checkType);
 
@@ -365,11 +366,20 @@ export default function HealthRecordsPage() {
 
       for (const type of checkTypes) {
         console.log(`[批量填充] 正在处理 ${type}...`);
-        const response = await apiPost('/api/health-records/bulk-fill', {
+        
+        // 添加超时处理
+        const timeoutPromise = new Promise((_, reject) => {
+          setTimeout(() => reject(new Error('请求超时，请稍后重试')), 30000); // 30秒超时
+        });
+
+        const apiPromise = apiPost('/api/health-records/bulk-fill', {
           classId: selectedClass === 'all' ? 'all' : selectedClass,
           date: dateStr,
           checkType: type,
         });
+
+        // 使用 Promise.race 实现超时
+        const response = await Promise.race([apiPromise, timeoutPromise]) as Response;
 
         console.log(`[批量填充] ${type} 响应状态:`, response.status);
 
@@ -406,13 +416,13 @@ export default function HealthRecordsPage() {
       });
 
       console.log('[批量填充] 开始刷新数据...');
-      // 强制刷新数据，不等待 Promise（确保 UI 立即更新）
-      loadStudentsAndRecords().then(() => {
-        console.log('[批量填充] 数据刷新完成');
-        toast({
-          title: '数据已更新',
-          description: '晨午晚检记录已刷新',
-        });
+      // 强制刷新数据
+      await loadStudentsAndRecords();
+      console.log('[批量填充] 数据刷新完成');
+      
+      toast({
+        title: '数据已更新',
+        description: '晨午晚检记录已刷新',
       });
     } catch (error) {
       console.error('[批量填充] 异常:', error);
