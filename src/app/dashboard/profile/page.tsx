@@ -352,7 +352,7 @@ export default function ProfilePage() {
             </div>
             <div className="flex justify-between py-2 border-b">
               <span className="text-muted-foreground">创建时间</span>
-              <span>{user.createdAt ? new Date(user.createdAt).toLocaleString('zh-CN') : '未知'}</span>
+              <span>{new Date(user.createdAt).toLocaleString('zh-CN')}</span>
             </div>
             <div className="flex justify-between py-2">
               <span className="text-muted-foreground">账号状态</span>

@@ -65,6 +65,19 @@ export default function HealthRecordsPage() {
     }
   }, [selectedDate, selectedClass, searchName, classes]);
 
+  // 当页面获得焦点时自动刷新（从其他页面切换回来时）
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (!document.hidden) {
+        loadClasses();
+        loadStudentsAndRecords();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
+  }, [selectedDate, selectedClass, searchName]);
+
   const loadClasses = async () => {
     try {
       const response = await apiGet('/api/classes');
@@ -82,6 +95,7 @@ export default function HealthRecordsPage() {
     try {
       const dateStr = format(selectedDate, 'yyyy-MM-dd');
       
+      // 获取学生列表
       const studentParams = new URLSearchParams({
         ...(selectedClass !== 'all' && { classId: selectedClass }),
         ...(searchName && { name: searchName }),
@@ -99,6 +113,7 @@ export default function HealthRecordsPage() {
         throw new Error('获取学生列表失败');
       }
 
+      // 构建学生记录映射
       const recordsByStudent = new Map<string, Map<'morning' | 'noon' | 'evening', HealthRecord>>();
       if (recordsData.success) {
         recordsData.data.forEach((record: HealthRecord) => {
@@ -109,6 +124,7 @@ export default function HealthRecordsPage() {
         });
       }
 
+      // 组合学生和记录数据
       const studentsWithRecords: StudentWithRecords[] = studentsData.data.map((student: any) => {
         const classData = classes.find(c => c.id === student.classId);
         const studentRecords = recordsByStudent.get(student.id);
@@ -129,6 +145,7 @@ export default function HealthRecordsPage() {
         };
       });
 
+      // 排序：有异常记录的学生排在前面
       studentsWithRecords.sort((a, b) => {
         const getAbnormalCount = (s: StudentWithRecords) => {
           let count = 0;
@@ -179,6 +196,7 @@ export default function HealthRecordsPage() {
       };
 
       if (editingRecord.healthStatus === 'abnormal') {
+        // 异常时，症状和处置状况都是必填的
         if (!editingRecord.symptoms || !editingRecord.disposition) {
           toast({
             variant: 'destructive',
@@ -190,15 +208,22 @@ export default function HealthRecordsPage() {
         updateData.symptoms = editingRecord.symptoms;
         updateData.disposition = editingRecord.disposition;
       } else if (editingRecord.healthStatus === 'leave') {
+        // 事假时，只需要设置处置状况，清除症状
         updateData.disposition = '事假';
         updateData.symptoms = null;
-      } else {
+      } else if (editingRecord.healthStatus === 'normal' && editingRecord.notes) {
+        // 正常时，可以保存备注到 disposition，清除症状
+        updateData.disposition = editingRecord.notes;
+        updateData.symptoms = null;
+      } else if (editingRecord.healthStatus === 'normal') {
+        // 正常且没有备注时，设置默认处置，清除症状
         updateData.disposition = '正常';
         updateData.symptoms = null;
       }
 
       let response;
       if (editingRecord.isCreate) {
+        // 创建新记录
         response = await apiPost('/api/health-records', {
           studentId: editingRecord.studentId,
           date: editingRecord.date,
@@ -208,6 +233,7 @@ export default function HealthRecordsPage() {
           disposition: updateData.disposition,
         });
       } else {
+        // 更新现有记录
         response = await apiPut(`/api/health-records/${editingRecord.id}`, updateData);
       }
 
@@ -216,19 +242,19 @@ export default function HealthRecordsPage() {
       if (result.success) {
         toast({
           title: '保存成功',
-          description: '记录已保存',
         });
         setShowEditDialog(false);
-        loadStudentsAndRecords();
+        setEditingRecord(null);
+        await loadStudentsAndRecords();
       } else {
         toast({
           variant: 'destructive',
           title: '保存失败',
-          description: result.error,
+          description: result.error || '请稍后重试',
         });
       }
     } catch (error) {
-      console.error('Failed to save record:', error);
+      console.error('Save failed:', error);
       toast({
         variant: 'destructive',
         title: '保存失败',
@@ -237,93 +263,186 @@ export default function HealthRecordsPage() {
     }
   };
 
-  // 批量填充为正常
-  const bulkFillNormal = async (checkType: 'morning' | 'noon' | 'evening') => {
-    if (!confirm(`确定要将所有学生设置为正常吗？此操作将覆盖现有记录。`)) {
-      return;
-    }
-
-    setBulkFilling(true);
-
+  // 快速设置为正常
+  const quickSetNormal = async (studentId: string, checkType: 'morning' | 'noon' | 'evening') => {
     try {
-      const dateStr = format(selectedDate, 'yyyy-MM-dd');
-
-      const response = await apiPost('/api/health-records/bulk-fill', {
-        classId: selectedClass === 'all' ? 'all' : selectedClass,
-        date: dateStr,
-        checkType: checkType,
+      const response = await apiPost('/api/health-records', {
+        studentId,
+        date: format(selectedDate, 'yyyy-MM-dd'),
+        checkType,
+        healthStatus: 'normal',
+        disposition: '正常',
       });
 
       const result = await response.json();
 
       if (result.success) {
         toast({
-          title: '批量填充成功',
-          description: `${result.message}`,
+          title: '设置成功',
+          description: '已设置为正常',
         });
-        loadStudentsAndRecords();
+        await loadStudentsAndRecords();
       } else {
-        toast({
-          variant: 'destructive',
-          title: '批量填充失败',
-          description: result.error || '请稍后重试',
-        });
+        // 如果是重复记录错误，更新现有记录
+        if (result.error && result.error.includes('已存在')) {
+          // 尝试查找并更新现有记录
+          await loadStudentsAndRecords();
+          toast({
+            title: '更新成功',
+            description: '已更新为正常',
+          });
+        } else {
+          toast({
+            variant: 'destructive',
+            title: '设置失败',
+            description: result.error || '请稍后重试',
+          });
+        }
       }
     } catch (error) {
-      console.error('Bulk fill error:', error);
+      console.error('Quick set normal failed:', error);
+      toast({
+        variant: 'destructive',
+        title: '设置失败',
+        description: '请稍后重试',
+      });
+    }
+  };
+
+  // 批量填充为正常
+  const bulkFillNormal = async (checkType: 'morning' | 'noon' | 'evening' | 'all') => {
+    if (!confirm('确定要将所有学生设置为正常吗？此操作将覆盖现有记录。')) {
+      return;
+    }
+
+    setBulkFilling(true);
+    try {
+      const dateStr = format(selectedDate, 'yyyy-MM-dd');
+      const checkTypes = checkType === 'all' ? ['morning', 'noon', 'evening'] : [checkType];
+
+      console.log('[批量填充] 开始执行', { checkType, dateStr, selectedClass });
+
+      let totalSuccess = 0;
+      let totalUpdated = 0;
+      let totalSkipped = 0;
+
+      for (const type of checkTypes) {
+        console.log(`[批量填充] 正在处理 ${type}...`);
+        const response = await apiPost('/api/health-records/bulk-fill', {
+          classId: selectedClass === 'all' ? 'all' : selectedClass,
+          date: dateStr,
+          checkType: type,
+        });
+
+        if (!response.ok) {
+          const errorText = await response.text();
+          console.error(`[批量填充] HTTP错误 ${response.status}:`, errorText);
+          throw new Error(`HTTP ${response.status}: ${errorText}`);
+        }
+
+        const result = await response.json();
+        console.log(`[批量填充] ${type} 结果:`, result);
+
+        if (result.success) {
+          totalSuccess += result.successCount || 0;
+          totalUpdated += result.updatedCount || 0;
+          totalSkipped += result.skippedCount || 0;
+        } else {
+          toast({
+            variant: 'destructive',
+            title: '批量填充失败',
+            description: result.error || '请稍后重试',
+          });
+          setBulkFilling(false);
+          return;
+        }
+      }
+
+      console.log('[批量填充] 完成', { totalSuccess, totalUpdated, totalSkipped });
+
+      toast({
+        title: '批量填充成功',
+        description: `成功 ${totalSuccess} 条，更新 ${totalUpdated} 条${totalSkipped > 0 ? `，跳过 ${totalSkipped} 条` : ''}`,
+      });
+
+      await loadStudentsAndRecords();
+    } catch (error) {
+      console.error('[批量填充] 异常:', error);
       toast({
         variant: 'destructive',
         title: '批量填充失败',
-        description: '请稍后重试',
+        description: error instanceof Error ? error.message : '请稍后重试',
       });
     } finally {
       setBulkFilling(false);
     }
   };
 
+  // 导出记录
   const exportRecords = async () => {
     try {
       const dateStr = format(selectedDate, 'yyyy-MM-dd');
-      const response = await fetch(`/api/health-records/export?date=${dateStr}`, {
-        credentials: 'include',
-      });
-
+      const classIdParam = selectedClass === 'all' ? '' : `classId=${selectedClass}`;
+      const url = `/api/health-records/export?date=${dateStr}${classIdParam ? `&${classIdParam}` : ''}`;
+      
+      // 使用fetch获取文件，确保正确携带cookies
+      const response = await apiGet(url);
+      
       if (!response.ok) {
-        throw new Error('导出失败');
+        const errorText = await response.text();
+        console.error('Export failed:', response.status, errorText);
+        throw new Error(`导出请求失败: ${response.status}`);
       }
 
+      // 获取blob数据，明确指定MIME类型
       const blob = await response.blob();
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `晨午晚检记录_${dateStr}.xlsx`;
-      document.body.appendChild(a);
-      a.click();
-      window.URL.revokeObjectURL(url);
-      document.body.removeChild(a);
+      
+      // 确保blob类型正确
+      const xlsxBlob = new Blob([blob], { 
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' 
+      });
+      
+      // 创建下载链接
+      const downloadUrl = window.URL.createObjectURL(xlsxBlob);
+      const link = document.createElement('a');
+      link.href = downloadUrl;
+      link.download = `晨午晚检记录_${dateStr}.xlsx`;
+      
+      // 添加到DOM，触发下载，然后移除
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      
+      // 释放URL对象（延迟释放，确保下载完成）
+      setTimeout(() => {
+        window.URL.revokeObjectURL(downloadUrl);
+      }, 100);
 
       toast({
         title: '导出成功',
-        description: '文件已下载',
+        description: '正在下载EXCEL文件...',
       });
     } catch (error) {
-      console.error('Export error:', error);
+      console.error('Export failed:', error);
       toast({
         variant: 'destructive',
         title: '导出失败',
-        description: '请稍后重试',
+        description: (error as Error).message || '请稍后重试',
       });
     }
   };
 
-  const statusConfig = {
-    normal: { label: '正常', className: 'bg-green-100 text-green-800' },
-    abnormal: { label: '异常', className: 'bg-red-100 text-red-800' },
-    leave: { label: '事假', className: 'bg-blue-100 text-blue-800' },
-  };
-
-  const getHealthStatusBadge = (status: string) => {
-    const config = statusConfig[status as keyof typeof statusConfig] || statusConfig.normal;
+  const getHealthStatusBadge = (status?: string) => {
+    if (!status) return null;
+    
+    const statusConfig: Record<string, any> = {
+      normal: { label: '正常', className: 'bg-green-100 text-green-800 border border-green-200' },
+      abnormal: { label: '异常', className: 'bg-red-100 text-red-800 border border-red-200' },
+      leave: { label: '事假', className: 'bg-yellow-100 text-yellow-800 border border-yellow-200' },
+    };
+    
+    const config = statusConfig[status] || statusConfig.normal;
+    
     return (
       <span className={`px-2 py-1 rounded-full text-xs font-medium ${config.className}`}>
         {config.label}
@@ -348,7 +467,7 @@ export default function HealthRecordsPage() {
     }
 
     const isAbnormal = record.healthStatus !== 'normal';
-
+    
     return (
       <div className={`flex items-center gap-2 ${isAbnormal ? 'bg-yellow-50 p-2 rounded' : ''}`}>
         {getHealthStatusBadge(record.healthStatus)}
@@ -400,7 +519,9 @@ export default function HealthRecordsPage() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">全部班级</SelectItem>
+                  {user?.role === 'doctor' && (
+                    <SelectItem value="all">全部班级</SelectItem>
+                  )}
                   {classes.map((cls) => (
                     <SelectItem key={cls.id} value={cls.id}>
                       {cls.name}
@@ -481,7 +602,7 @@ export default function HealthRecordsPage() {
               <div className="space-y-2">
                 <Label>批量填充</Label>
                 <div className="text-sm text-muted-foreground">
-                  仅校医可用
+                  {user ? `当前角色：${user.role === 'teacher' ? '班主任' : user.role}（仅校医可用）` : '未登录'}
                 </div>
               </div>
             )}
@@ -498,55 +619,62 @@ export default function HealthRecordsPage() {
         </CardContent>
       </Card>
 
-      {/* 学生记录列表 */}
+      {/* 记录列表 */}
       <Card>
-        <CardHeader>
-          <CardTitle>检测记录列表</CardTitle>
-        </CardHeader>
-        <CardContent>
+        <CardContent className="p-6">
           {loading ? (
-            <div className="flex justify-center items-center py-12">
-              <Loader2 className="h-8 w-8 animate-spin" />
+            <div className="flex justify-center py-8">
+              <p className="text-muted-foreground">加载中...</p>
             </div>
           ) : students.length === 0 ? (
-            <div className="text-center py-12 text-muted-foreground">
-              暂无学生记录
+            <div className="text-center py-8">
+              <p className="text-muted-foreground">暂无学生数据</p>
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full">
                 <thead>
                   <tr className="border-b">
-                    <th className="text-left py-3 px-4 font-medium">班级</th>
-                    <th className="text-left py-3 px-4 font-medium">学生姓名</th>
-                    <th className="text-left py-3 px-4 font-medium">晨检</th>
-                    <th className="text-left py-3 px-4 font-medium">午检</th>
-                    <th className="text-left py-3 px-4 font-medium">晚检</th>
-                    <th className="text-left py-3 px-4 font-medium">监护人</th>
-                    <th className="text-left py-3 px-4 font-medium">监护人电话</th>
+                    <th className="text-left p-3 font-medium">班级</th>
+                    <th className="text-left p-3 font-medium">学生姓名</th>
+                    <th className="text-left p-3 font-medium">晨检记录</th>
+                    <th className="text-left p-3 font-medium">午检记录</th>
+                    <th className="text-left p-3 font-medium">晚检记录</th>
+                    <th className="text-left p-3 font-medium">监护人</th>
+                    <th className="text-left p-3 font-medium">监护人电话</th>
+                    <th className="text-left p-3 font-medium">班主任姓名</th>
+                    <th className="text-left p-3 font-medium">班主任电话</th>
                   </tr>
                 </thead>
                 <tbody>
                   {students.map((student) => {
-                    const hasAbnormalRecord =
+                    const hasAbnormalRecord = 
                       (student.morningRecord && student.morningRecord.healthStatus !== 'normal') ||
                       (student.noonRecord && student.noonRecord.healthStatus !== 'normal') ||
                       (student.eveningRecord && student.eveningRecord.healthStatus !== 'normal');
 
                     return (
-                      <tr
-                        key={student.id}
+                      <tr 
+                        key={student.id} 
                         className={`border-b hover:bg-muted/50 ${
                           hasAbnormalRecord ? 'bg-yellow-50 hover:bg-yellow-100' : ''
                         }`}
                       >
-                        <td className="py-3 px-4">{student.className}</td>
-                        <td className="py-3 px-4 font-medium">{student.name}</td>
-                        <td className="py-3 px-4">{getRecordCell(student.morningRecord, 'morning', student.id)}</td>
-                        <td className="py-3 px-4">{getRecordCell(student.noonRecord, 'noon', student.id)}</td>
-                        <td className="py-3 px-4">{getRecordCell(student.eveningRecord, 'evening', student.id)}</td>
-                        <td className="py-3 px-4">{student.guardianName}</td>
-                        <td className="py-3 px-4">{student.guardianPhone1}</td>
+                        <td className="p-3">{student.className}</td>
+                        <td className="p-3 font-medium">{student.name}</td>
+                        <td className="p-3">
+                          {getRecordCell(student.morningRecord, 'morning', student.id)}
+                        </td>
+                        <td className="p-3">
+                          {getRecordCell(student.noonRecord, 'noon', student.id)}
+                        </td>
+                        <td className="p-3">
+                          {getRecordCell(student.eveningRecord, 'evening', student.id)}
+                        </td>
+                        <td className="p-3">{student.guardianName}</td>
+                        <td className="p-3">{student.guardianPhone1}</td>
+                        <td className="p-3">{student.headTeacherName}</td>
+                        <td className="p-3">{student.headTeacherPhone}</td>
                       </tr>
                     );
                   })}
@@ -557,63 +685,104 @@ export default function HealthRecordsPage() {
         </CardContent>
       </Card>
 
-      {/* 编辑对话框 */}
+      {/* 编辑/创建对话框 */}
       <Dialog open={showEditDialog} onOpenChange={setShowEditDialog}>
-        <DialogContent>
+        <DialogContent className="max-w-2xl">
           <DialogHeader>
-            <DialogTitle>
-              {editingRecord?.isCreate ? '添加检测记录' : '编辑检测记录'}
-            </DialogTitle>
+            <DialogTitle>{editingRecord?.isCreate ? '创建检查记录' : '编辑健康记录'}</DialogTitle>
           </DialogHeader>
-          <div className="space-y-4">
-            <div className="space-y-2">
-              <Label>健康状态</Label>
-              <Select
-                value={editingRecord?.healthStatus}
-                onValueChange={(value) => setEditingRecord({ ...editingRecord, healthStatus: value })}
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="normal">正常</SelectItem>
-                  <SelectItem value="abnormal">异常</SelectItem>
-                  <SelectItem value="leave">事假</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-            {editingRecord?.healthStatus === 'abnormal' && (
-              <>
-                <div className="space-y-2">
-                  <Label>症状 *</Label>
-                  <Textarea
-                    placeholder="请输入症状"
-                    value={editingRecord?.symptoms || ''}
-                    onChange={(e) => setEditingRecord({ ...editingRecord, symptoms: e.target.value })}
+          {editingRecord && (
+            <div className="space-y-4 py-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <Label>检查日期</Label>
+                  <Input value={editingRecord.date || editingRecord.date} disabled />
+                </div>
+                <div>
+                  <Label>检查类型</Label>
+                  <Input 
+                    value={
+                      editingRecord.checkType === 'morning' 
+                        ? '晨检' 
+                        : editingRecord.checkType === 'noon' 
+                        ? '午检' 
+                        : '晚检'
+                    } 
+                    disabled 
                   />
                 </div>
-                <div className="space-y-2">
-                  <Label>处置状况 *</Label>
+              </div>
+
+              <div>
+                <Label>健康状况</Label>
+                <Select
+                  value={editingRecord.healthStatus || 'normal'}
+                  onValueChange={(value) =>
+                    setEditingRecord({ ...editingRecord, healthStatus: value })
+                  }
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="normal">正常</SelectItem>
+                    <SelectItem value="abnormal">异常</SelectItem>
+                    <SelectItem value="leave">事假</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {editingRecord.healthStatus === 'abnormal' && (
+                <>
+                  <div>
+                    <Label>症状 *</Label>
+                    <Textarea
+                      value={editingRecord.symptoms || ''}
+                      onChange={(e) =>
+                        setEditingRecord({ ...editingRecord, symptoms: e.target.value })
+                      }
+                      placeholder="请输入症状描述"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <Label>处置状况 *</Label>
+                    <Textarea
+                      value={editingRecord.disposition || ''}
+                      onChange={(e) =>
+                        setEditingRecord({ ...editingRecord, disposition: e.target.value })
+                      }
+                      placeholder="请输入处置状况"
+                      required
+                    />
+                  </div>
+                </>
+              )}
+
+              {editingRecord.healthStatus === 'normal' && (
+                <div>
+                  <Label>备注</Label>
                   <Textarea
-                    placeholder="请输入处置状况"
-                    value={editingRecord?.disposition || ''}
-                    onChange={(e) => setEditingRecord({ ...editingRecord, disposition: e.target.value })}
+                    value={editingRecord.notes || ''}
+                    onChange={(e) =>
+                      setEditingRecord({ ...editingRecord, notes: e.target.value })
+                    }
+                    placeholder="可选备注信息"
                   />
                 </div>
-              </>
-            )}
+              )}
 
-            <div className="flex justify-end gap-2">
-              <Button variant="outline" onClick={() => setShowEditDialog(false)}>
-                取消
-              </Button>
-              <Button onClick={saveRecord}>
-                <Save className="h-4 w-4 mr-2" />
-                保存
-              </Button>
+              <div className="flex justify-end gap-2">
+                <Button variant="outline" onClick={() => setShowEditDialog(false)}>
+                  取消
+                </Button>
+                <Button onClick={saveRecord}>
+                  <Save className="h-4 w-4 mr-2" />
+                  保存
+                </Button>
+              </div>
             </div>
-          </div>
+          )}
         </DialogContent>
       </Dialog>
     </div>

@@ -1,6 +1,5 @@
 'use client';
 
-import { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -8,45 +7,7 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Wifi, Database, Clock, RefreshCw } from 'lucide-react';
 
-const STORAGE_KEY = 'offline-sync-settings';
-
-interface SyncSettings {
-  autoSync: boolean;
-  syncInterval: number;
-  dataRetentionDays: number;
-}
-
 export default function OfflinePage() {
-  // 从 localStorage 加载设置，默认开启自动同步
-  const [autoSync, setAutoSync] = useState(true);
-  const [syncInterval, setSyncInterval] = useState(5);
-  const [dataRetentionDays, setDataRetentionDays] = useState(365);
-
-  // 初始化时从 localStorage 加载设置
-  useEffect(() => {
-    const savedSettings = localStorage.getItem(STORAGE_KEY);
-    if (savedSettings) {
-      try {
-        const settings: SyncSettings = JSON.parse(savedSettings);
-        setAutoSync(settings.autoSync);
-        setSyncInterval(settings.syncInterval);
-        setDataRetentionDays(settings.dataRetentionDays);
-      } catch (error) {
-        console.error('Failed to load sync settings:', error);
-      }
-    }
-  }, []);
-
-  // 设置变化时保存到 localStorage
-  useEffect(() => {
-    const settings: SyncSettings = {
-      autoSync,
-      syncInterval,
-      dataRetentionDays,
-    };
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
-  }, [autoSync, syncInterval, dataRetentionDays]);
-
   return (
     <div className="space-y-6">
       {/* 同步设置 */}
@@ -60,22 +21,12 @@ export default function OfflinePage() {
               <Label>自动同步</Label>
               <p className="text-sm text-muted-foreground">启用后将自动同步数据</p>
             </div>
-            <Switch
-              checked={autoSync}
-              onCheckedChange={setAutoSync}
-            />
+            <Switch />
           </div>
-
+          
           <div className="space-y-2">
             <Label>同步间隔（分钟）</Label>
-            <Input
-              type="number"
-              value={syncInterval}
-              onChange={(e) => setSyncInterval(parseInt(e.target.value))}
-              min="1"
-              max="60"
-              disabled={!autoSync}
-            />
+            <Input type="number" defaultValue="5" min="1" max="60" />
           </div>
         </CardContent>
       </Card>
@@ -88,12 +39,7 @@ export default function OfflinePage() {
         <CardContent className="space-y-4">
           <div className="space-y-2">
             <Label>数据保存时间（天）</Label>
-            <Input
-              type="number"
-              value={dataRetentionDays}
-              onChange={(e) => setDataRetentionDays(parseInt(e.target.value))}
-              min="1"
-            />
+            <Input type="number" defaultValue="365" min="1" />
             <p className="text-xs text-muted-foreground">
               超过此时间的历史数据将被自动清理
             </p>
@@ -115,7 +61,7 @@ export default function OfflinePage() {
                 <span className="font-medium">已连接</span>
               </div>
             </div>
-
+            
             <div className="space-y-1">
               <p className="text-sm text-muted-foreground">IndexedDB</p>
               <div className="flex items-center gap-2">
@@ -123,7 +69,7 @@ export default function OfflinePage() {
                 <span className="font-medium">正常</span>
               </div>
             </div>
-
+            
             <div className="space-y-1">
               <p className="text-sm text-muted-foreground">Service Worker</p>
               <div className="flex items-center gap-2">
@@ -131,7 +77,7 @@ export default function OfflinePage() {
                 <span className="font-medium">运行中</span>
               </div>
             </div>
-
+            
             <div className="space-y-1">
               <p className="text-sm text-muted-foreground">存储使用</p>
               <div className="flex items-center gap-2">
@@ -140,16 +86,13 @@ export default function OfflinePage() {
               </div>
             </div>
           </div>
-
+          
           <div className="pt-4 border-t">
             <p className="text-sm text-muted-foreground">
               上次同步时间：刚刚
             </p>
             <p className="text-xs text-muted-foreground">
-              自动同步：{autoSync ? '已启用' : '已禁用'}，间隔：{syncInterval} 分钟
-            </p>
-            <p className="text-xs text-muted-foreground">
-              数据保留天数：{dataRetentionDays} 天
+              数据保留天数：365 天
             </p>
           </div>
         </CardContent>

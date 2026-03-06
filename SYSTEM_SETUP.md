@@ -1,524 +1,406 @@
-# 学生健康信息管理系统 - 完整配置指南
+# 系统运行配置指南
 
-## 系统概述
+## 概述
 
-本系统是基于 Next.js 16 的学生健康信息管理系统，提供以下核心功能：
-
-- **学生管理**：学生信息录入、编辑、删除
-- **晨午晚检记录**：每日健康状态记录
-- **自动填充**：定时任务自动填充检测记录
-- **数据导入导出**：Excel批量导入/导出
-- **用户管理**：用户权限管理（校医、班主任）
-- **班级管理**：班级信息管理
+本系统已配置为支持自动运行，确保在服务器开机后自动启动，并按时执行自动填充任务。
 
 ---
 
-## 系统要求
+## 一、系统运行机制
 
-- **操作系统**：Linux、macOS、Windows
-- **Node.js**：20.x 或更高版本
-- **数据库**：PostgreSQL 14+
-- **浏览器**：现代浏览器（Chrome、Firefox、Safari、Edge）
+### 1.1 自动填充机制
+
+系统使用 `node-cron` 定时任务框架，实现了以下功能：
+
+- **晨检自动填充**：每天早上 8:00 左右自动执行
+- **午检自动填充**：每天中午 12:00 左右自动执行
+- **晚检自动填充**：每天下午 16:30 左右自动执行
+
+**重要说明**：
+- 定时任务每分钟检查一次是否需要执行（±5分钟容差）
+- 只会覆盖标记为"自动填充"的记录，不影响手动填写的记录
+- 需要先在系统中创建自动填充规则（路径：登录 → 自动填充 → 创建规则）
+
+### 1.2 服务初始化机制
+
+系统在启动时会自动初始化定时任务，无需手动干预。初始化流程：
+
+1. 服务启动（Next.js 应用）
+2. 自动调用初始化 API（`/api/_health/init`）
+3. 启动定时任务（晨检、午检、晚检）
+4. 开始按规则执行自动填充
 
 ---
 
-## 快速开始
+## 二、服务器端配置
 
-### 1. 安装依赖
+### 2.1 使用 PM2 进程管理器（推荐）
+
+PM2 可以确保服务在崩溃后自动重启，并在服务器重启后自动启动。
+
+#### 1. 安装 PM2
 
 ```bash
+npm install -g pm2
+# 或
+pnpm add -g pm2
+```
+
+#### 2. 创建 PM2 配置文件
+
+在项目根目录创建 `ecosystem.config.js`：
+
+```javascript
+module.exports = {
+  apps: [{
+    name: 'health-tracking-system',
+    script: 'npx',
+    args: 'next start --port 5000',
+    cwd: '/workspace/projects',
+    instances: 1,
+    autorestart: true,
+    watch: false,
+    max_memory_restart: '1G',
+    env: {
+      NODE_ENV: 'production',
+      PORT: 5000
+    },
+    error_file: '/app/work/logs/bypass/pm2-error.log',
+    out_file: '/app/work/logs/bypass/pm2-out.log',
+    log_date_format: 'YYYY-MM-DD HH:mm:ss Z',
+    post_update: ['npm install', 'pnpm run build']
+  }]
+};
+```
+
+#### 3. 启动服务
+
+```bash
+# 首次启动
 cd /workspace/projects
-pnpm install
+pm2 start ecosystem.config.js
+
+# 查看状态
+pm2 status
+
+# 查看日志
+pm2 logs health-tracking-system
+
+# 重启服务
+pm2 restart health-tracking-system
+
+# 停止服务
+pm2 stop health-tracking-system
 ```
 
-### 2. 配置数据库
-
-创建 `.env` 文件（或使用系统提供的环境变量）：
-
-```env
-# 数据库配置
-DATABASE_URL="postgresql://user:password@localhost:5432/health_tracking"
-
-# 应用配置
-NEXT_PUBLIC_APP_URL="http://localhost:5000"
-NODE_ENV="development"
-```
-
-### 3. 初始化数据库
+#### 4. 设置开机自启动
 
 ```bash
-# 创建数据库表
-pnpm exec drizzle-kit push
+# 保存 PM2 进程列表
+pm2 save
 
-# （可选）导入示例数据
-# 详细数据导入见"数据管理"章节
+# 生成开机启动脚本
+pm2 startup
+
+# 根据提示执行生成的命令（通常需要 sudo）
 ```
 
-### 4. 启动服务
+### 2.2 使用 Systemd 服务（Linux 系统）
 
-**开发环境**：
+#### 1. 创建 Systemd 服务文件
+
 ```bash
-./scripts/dev-with-init.sh
+sudo nano /etc/systemd/system/health-tracking.service
 ```
 
-**生产环境**：
+#### 2. 添加以下内容
+
+```ini
+[Unit]
+Description=Health Tracking System
+After=network.target
+
+[Service]
+Type=simple
+User=your-username
+WorkingDirectory=/workspace/projects
+ExecStart=/usr/bin/npx next start --port 5000
+Restart=always
+RestartSec=10
+Environment=NODE_ENV=production
+Environment=PORT=5000
+StandardOutput=append:/app/work/logs/bypass/app.log
+StandardError=append:/app/work/logs/bypass/error.log
+
+[Install]
+WantedBy=multi-user.target
+```
+
+#### 3. 启用并启动服务
+
 ```bash
-./scripts/start-with-init.sh
+# 重载 systemd 配置
+sudo systemctl daemon-reload
+
+# 启用开机自启动
+sudo systemctl enable health-tracking
+
+# 启动服务
+sudo systemctl start health-tracking
+
+# 查看服务状态
+sudo systemctl status health-tracking
+
+# 查看日志
+sudo journalctl -u health-tracking -f
 ```
 
-### 5. 访问系统
+### 2.3 使用 Docker（推荐用于生产环境）
 
-打开浏览器访问：http://localhost:5000
+#### 1. 创建 Dockerfile
 
-**默认管理员账号**：
-- 用户名：`admin`
-- 密码：`admin123`
+在项目根目录创建 `Dockerfile`：
 
-⚠️ **首次登录后请立即修改密码！**
+```dockerfile
+FROM node:24-alpine
 
----
+WORKDIR /app
 
-## 核心功能配置
+# 安装 pnpm
+RUN npm install -g pnpm
 
-### 自动填充功能
+# 复制依赖文件
+COPY package.json pnpm-lock.yaml ./
 
-自动填充功能允许系统在指定时间自动为指定班级填充检测记录。
+# 安装依赖
+RUN pnpm install --frozen-lockfile
 
-#### 配置步骤
+# 复制项目文件
+COPY . .
 
-1. **登录系统**（使用校医账号）
-2. **导航到"自动填充"页面**
-3. **点击"创建规则"**
-4. **填写规则信息**：
-   - 班级：选择要自动填充的班级
-   - 填充日期：选择自动填充的日期
-   - 填充时间：设置自动填充执行时间
-   - 健康状态：默认填充的健康状态（正常/异常/事假）
-   - 体温：默认体温值
-   - 启用规则：是否启用此规则
-5. **保存规则**
+# 构建项目
+RUN pnpm run build
 
-#### 工作原理
+# 暴露端口
+EXPOSE 5000
 
-- 系统每分钟检查一次是否有规则需要执行
-- 规则执行时，会创建对应班级所有学生的健康记录
-- 自动填充的记录会标记 `isAutoFill: true`，可识别区分
+# 启动服务
+CMD ["pnpm", "start"]
+```
 
-#### 注意事项
+#### 2. 创建 docker-compose.yml
 
-- 规则执行时系统必须正常运行
-- 自动填充仅创建记录，不会覆盖手动填写的记录
-- 建议为重要规则创建多个备用时间点
+```yaml
+version: '3.8'
 
----
+services:
+  app:
+    build: .
+    ports:
+      - "5000:5000"
+    environment:
+      - NODE_ENV=production
+      - PORT=5000
+    restart: always
+    volumes:
+      - ./logs:/app/work/logs/bypass
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:5000/api/_health/init"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+```
 
-### 用户权限管理
+#### 3. 启动服务
 
-系统支持三种角色：
-
-#### 校医（Admin）
-- 管理所有班级和学生
-- 查看所有健康记录
-- 创建自动填充规则
-- 管理用户账号
-- 数据导入导出
-
-#### 班主任（ClassTeacher）
-- 管理本班级学生
-- 查看和编辑本班级健康记录
-- 仅能看到本班级数据
-
-#### 普通用户
-- 查看分配的数据
-- 根据权限编辑记录
-
-#### 创建班主任账号
-
-1. 使用管理员账号登录
-2. 进入"用户管理"页面
-3. 点击"添加用户"
-4. 填写用户信息：
-   - 用户名：唯一标识
-   - 密码：登录密码
-   - 姓名：真实姓名
-   - 角色：选择"班主任"
-   - 班级：选择管理的班级
-5. 保存
-
----
-
-### 班级管理
-
-#### 创建班级
-
-1. 进入"班级管理"页面
-2. 点击"添加班级"
-3. 填写班级信息：
-   - 班级名称：如"高一(1)班"
-   - 年级：选择年级
-   - 班主任：可选分配班主任
-4. 保存
-
-#### 关联班主任
-
-- 创建班级时直接选择班主任
-- 或在"用户管理"中编辑班主任信息，分配班级
-
----
-
-### 学生管理
-
-#### 添加学生
-
-**单个添加**：
-1. 进入"学生管理"页面
-2. 点击"添加学生"
-3. 填写学生信息：
-   - 学号：唯一标识
-   - 姓名：学生姓名
-   - 班级：选择班级
-   - 性别：性别
-   - 出生日期：生日
-4. 保存
-
-**批量导入**：
-1. 下载Excel模板
-2. 填写学生信息
-3. 上传Excel文件
-4. 系统自动导入数据
-
-#### 导出学生信息
-
-1. 进入"学生管理"页面
-2. 点击"导出Excel"
-3. 选择导出范围（全部/当前页）
-4. 下载Excel文件
-
----
-
-### 健康记录管理
-
-#### 晨午晚检
-
-系统支持三种检测类型：
-- 晨检：早上检测
-- 午检：中午检测
-- 晚检：晚上检测
-
-#### 记录健康状态
-
-1. 进入"晨午晚检"页面
-2. 选择日期和检测类型
-3. 填写学生健康信息：
-   - 健康状态：正常/异常/事假
-   - 体温：体温值（℃）
-   - 备注：异常情况说明
-4. 保存
-
-#### 查看历史记录
-
-1. 进入"健康记录"页面
-2. 筛选条件：
-   - 日期范围
-   - 班级
-   - 健康状态
-3. 查看记录列表
-4. 支持导出Excel
-
-#### 修改记录权限
-
-- 用户只能修改1个月以内的记录
-- 超过1个月的记录只能查看，不能编辑
-
----
-
-## 局域网配置
-
-### 固定IP访问
-
-如果服务器和客户端在同一局域网：
-
-1. **查看服务器IP**：
-   ```bash
-   # Linux/Mac
-   hostname -I
-   
-   # Windows
-   ipconfig
-   ```
-
-2. **客户端访问**：
-   ```
-   http://服务器IP:5000
-   ```
-   例如：`http://192.168.1.100:5000`
-
-### 动态IP访问
-
-如果服务器IP会自动变化（DHCP），使用以下方法：
-
-**方法1：使用发现脚本**
 ```bash
-# Windows
-scripts\find-server.bat
+# 构建并启动
+docker-compose up -d
 
-# Linux/Mac
-./scripts/find-server.sh
+# 查看日志
+docker-compose logs -f
+
+# 重启服务
+docker-compose restart
+
+# 停止服务
+docker-compose down
 ```
-
-**方法2：配置hosts文件**
-```bash
-# Windows（右键以管理员身份运行）
-scripts\setup-hosts.bat
-
-# Linux/Mac
-sudo nano /etc/hosts
-# 添加：192.168.1.100    health-server.local
-```
-
-详细配置方法：详见 [DYNAMIC_IP_SOLUTION.md](./DYNAMIC_IP_SOLUTION.md)
 
 ---
 
-## 电脑开机自动打开网页
+## 三、客户端配置（电脑开机自动打开网页）
 
-### Windows
+### 3.1 Windows 系统
 
-**使用固定IP**：
-1. 创建快捷方式，目标为：
-   ```
-   chrome.exe http://192.168.1.100:5000
-   ```
-2. 按 `Win+R`，输入 `shell:startup`
-3. 粘贴快捷方式
+#### 方法一：使用启动文件夹
 
-**使用hosts域名**：
-1. 使用 `setup-hosts.bat` 生成的快捷脚本
-2. 移动到启动文件夹：
-   ```bash
-   move open-health-system.bat "%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\"
-   ```
+1. 按 `Win + R`，输入 `shell:startup`，回车
+2. 创建一个快捷方式：
+   - 右键 → 新建 → 快捷方式
+   - 输入网址：`http://localhost:5000` 或 `http://服务器IP:5000`
+   - 命名为"学生疾病追踪系统"
+3. 下次开机时会自动打开浏览器访问系统
 
-### macOS
+#### 方法二：使用任务计划程序
 
-系统设置 → 通用 → 登录项 → 添加浏览器，参数为：
+1. 按 `Win + S`，搜索"任务计划程序"
+2. 创建基本任务：
+   - 名称：自动打开健康追踪系统
+   - 触发器：当用户登录时
+   - 操作：启动程序
+   - 程序：`C:\Program Files\Google\Chrome\Application\chrome.exe`
+   - 参数：`http://服务器IP:5000`
+3. 完成，下次登录时自动打开
+
+#### 方法三：使用批处理文件
+
+1. 创建 `open-system.bat` 文件：
+
+```batch
+@echo off
+start chrome.exe http://服务器IP:5000
 ```
---new-window http://192.168.1.100:5000
+
+2. 将此文件放入启动文件夹（`shell:startup`）
+
+### 3.2 macOS 系统
+
+#### 方法一：使用登录项
+
+1. 系统设置 → 通用 → 登录项
+2. 点击 "+" 添加：
+   - 选择 Safari 或 Chrome 浏览器
+3. 在浏览器中设置为启动时自动打开系统网址
+
+#### 方法二：使用 Automator
+
+1. 打开 Automator → 应用程序类型 → 新建
+2. 选择"运行 AppleScript"
+3. 输入：
+
+```applescript
+tell application "Safari"
+    make new document at end of documents with properties {URL:"http://服务器IP:5000"}
+    activate
+end tell
 ```
 
-### Linux
+4. 保存为应用程序
+5. 添加到登录项
 
-创建自动启动文件：
+### 3.3 Linux 系统
+
+创建 `.desktop` 文件：
+
 ```bash
 nano ~/.config/autostart/health-tracking.desktop
 ```
 
-内容：
+添加内容：
+
 ```ini
 [Desktop Entry]
 Type=Application
 Name=Health Tracking System
-Exec=firefox http://192.168.1.100:5000
-Hidden=false
-NoDisplay=false
+Exec=firefox http://服务器IP:5000
+Icon=applications-internet
 X-GNOME-Autostart-enabled=true
 ```
 
 ---
 
-## 数据管理
+## 四、验证系统运行状态
 
-### 数据备份
+### 4.1 检查服务状态
 
-**数据库备份**：
 ```bash
-# 备份数据库
-pg_dump -U username -d health_tracking > backup_$(date +%Y%m%d).sql
+# 检查端口 5000 是否在监听
+ss -tlnp | grep 5000
 
-# 恢复数据库
-psql -U username -d health_tracking < backup_20240101.sql
+# 或使用 curl 测试
+curl -I http://localhost:5000
 ```
 
-### 数据导入导出
+### 4.2 查看自动填充日志
 
-**导出数据**：
-- 学生信息：Excel格式
-- 健康记录：Excel格式
-- 按条件筛选导出
-
-**导入数据**：
-- 使用模板格式Excel
-- 批量导入学生
-- 自动验证数据格式
-
----
-
-## 系统监控
-
-### 日志查看
-
-**开发环境**：
 ```bash
+# 查看最近的日志
+tail -f /app/work/logs/bypass/app.log
+
+# 或查看开发日志
 tail -f /app/work/logs/bypass/dev.log
 ```
 
-**生产环境**：
-```bash
-tail -f /app/work/logs/bypass/app.log
-```
-
-### 健康检查
+### 4.3 手动触发初始化
 
 ```bash
-# 检查服务状态
 curl http://localhost:5000/api/_health/init
-
-# 检查端口
-curl -I http://localhost:5000
 ```
 
-### 性能监控
-
-- 使用浏览器开发者工具查看网络请求
-- 检查数据库连接池状态
-- 监控定时任务执行情况
-
----
-
-## 常见问题
-
-### Q1：自动填充不执行
-
-**原因**：
-- 服务未启动
-- 定时任务未初始化
-- 规则未启用
-
-**解决**：
-```bash
-# 1. 确认服务运行
-curl -I http://localhost:5000
-
-# 2. 检查日志
-tail -f /app/work/logs/bypass/app.log
-
-# 3. 使用带初始化的启动脚本
-./scripts/dev-with-init.sh
+预期返回：
+```json
+{
+  "success": true,
+  "message": "服务已初始化",
+  "timestamp": "2024-01-01T00:00:00.000Z"
+}
 ```
 
-### Q2：无法访问系统
+### 4.4 检查定时任务
 
-**原因**：
-- 服务未启动
-- 端口被占用
-- 防火墙阻止
-
-**解决**：
-```bash
-# 检查端口
-ss -tuln | grep 5000  # Linux
-netstat -an | findstr 5000  # Windows
-
-# 重启服务
-./scripts/dev-with-init.sh
-
-# 检查防火墙
-sudo ufw status  # Linux
-# Windows防火墙设置 → 允许端口5000
-```
-
-### Q3：数据库连接失败
-
-**原因**：
-- 数据库未启动
-- 连接配置错误
-- 权限不足
-
-**解决**：
-```bash
-# 检查数据库状态
-sudo systemctl status postgresql  # Linux
-
-# 测试连接
-psql -U username -d health_tracking
-
-# 检查.env配置
-DATABASE_URL="postgresql://user:password@host:port/dbname"
-```
-
-### Q4：权限错误
-
-**原因**：
-- Token过期
-- 权限不足
-- Cookie丢失
-
-**解决**：
-- 重新登录
-- 检查用户角色
-- 清除浏览器Cookie
+登录系统 → 自动填充，查看是否有正在运行的规则。
 
 ---
 
-## 技术架构
+## 五、常见问题
 
-### 前端技术栈
+### 5.1 服务无法启动
 
-- **框架**：Next.js 16 (App Router)
-- **UI库**：shadcn/ui (Radix UI)
-- **样式**：Tailwind CSS 4
-- **状态管理**：Zustand
-- **表单**：React Hook Form + Zod
+**问题**：启动后无法访问系统
 
-### 后端技术栈
+**解决方案**：
+1. 检查端口 5000 是否被占用：`ss -tlnp | grep 5000`
+2. 查看错误日志：`tail -50 /app/work/logs/bypass/app.log`
+3. 确保依赖已安装：`pnpm install`
+4. 尝试重新构建：`pnpm run build`
 
-- **API路由**：Next.js API Routes
-- **数据库ORM**：Drizzle ORM
-- **定时任务**：node-cron
-- **认证**：Cookie-based Session
+### 5.2 自动填充未执行
 
-### 数据库设计
+**问题**：定时任务没有按时执行
 
-核心表结构：
-- `users`：用户表
-- `classes`：班级表
-- `students`：学生表
-- `health_records`：健康记录表
-- `auto_fill_rules`：自动填充规则表
+**解决方案**：
+1. 检查定时任务是否初始化：调用 `/api/_health/init`
+2. 检查是否创建了自动填充规则
+3. 检查规则日期是否包含今天
+4. 查看日志确认是否有错误
 
----
+### 5.3 电脑开机后服务未启动
 
-## 安全建议
+**问题**：服务器重启后服务没有自动启动
 
-1. **修改默认密码**：首次登录后立即修改
-2. **定期备份数据**：每日自动备份数据库
-3. **使用HTTPS**：生产环境配置SSL证书
-4. **限制访问IP**：配置防火墙规则
-5. **更新依赖**：定期更新依赖包
-6. **日志审计**：定期检查系统日志
+**解决方案**：
+1. 如果使用 PM2：检查 `pm2 save` 是否执行
+2. 如果使用 Systemd：检查 `systemctl enable health-tracking` 是否执行
+3. 如果使用 Docker：检查 `restart: always` 配置
 
 ---
 
-## 更新日志
+## 六、维护建议
 
-### v1.0.0 (当前版本)
-
-- ✅ 学生管理
-- ✅ 晨午晚检记录
-- ✅ 自动填充功能
-- ✅ 数据导入导出
-- ✅ 用户权限管理
-- ✅ 班级管理
-- ✅ 局域网自动发现
-- ✅ hosts文件配置工具
+1. **定期备份数据**：定期导出学生和健康记录数据
+2. **监控日志**：定期检查日志文件，及时发现错误
+3. **更新系统**：定期更新依赖包，修复安全漏洞
+4. **性能优化**：如果数据量大，考虑分页查询或添加缓存
 
 ---
 
-## 联系支持
+## 七、技术支持
 
-如需技术支持或反馈问题，请联系系统管理员。
+如有问题，请查看日志文件：
+- 应用日志：`/app/work/logs/bypass/app.log`
+- 开发日志：`/app/work/logs/bypass/dev.log`
+- PM2 日志：`/app/work/logs/bypass/pm2-*.log`
 
----
-
-**文档版本**：1.0.0
-**最后更新**：2025年
+或联系系统管理员获取支持。

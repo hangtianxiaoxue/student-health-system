@@ -8,8 +8,6 @@ export interface User {
   name: string;
   phone?: string;
   classId?: string;
-  createdAt?: string;
-  updatedAt?: string;
 }
 
 export interface Notification {

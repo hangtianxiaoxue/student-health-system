@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { userManager } from '@/storage/database';
 import { getSession } from '@/lib/session';
-import type { User } from '@/storage/database/shared/schema';
 
 /**
  * 用户管理API
@@ -41,9 +40,9 @@ export async function GET(request: NextRequest) {
     }
 
     // 不返回密码字段
-    const usersWithoutPassword = users.map(({ password, ...userWithoutPassword }) => userWithoutPassword);
+    users = users.map(({ password, ...userWithoutPassword }) => userWithoutPassword);
 
-    return NextResponse.json({ success: true, data: usersWithoutPassword } as { success: boolean; data: Omit<User, 'password'>[] });
+    return NextResponse.json({ success: true, data: users });
   } catch (error) {
     console.error('Get users error:', error);
     return NextResponse.json(

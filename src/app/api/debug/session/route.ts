@@ -1,46 +1,25 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getSession } from '@/lib/session';
+import { cookies } from 'next/headers';
 
-/**
- * 调试接口 - 检查当前会话和用户信息
- */
 export async function GET(request: NextRequest) {
-  try {
-    const user = await getSession();
-
-    if (!user) {
-      return NextResponse.json({
-        success: false,
-        error: '未登录',
-        user: null,
-      });
-    }
-
-    return NextResponse.json({
-      success: true,
-      user: {
-        id: user.id,
-        username: user.username,
-        role: user.role,
-        name: user.name,
-        classId: user.classId,
-        // 不返回敏感信息
-      },
-      sessionInfo: {
-        hasSession: !!user,
-        roleMatches: user.role === 'doctor',
-        expectedRole: 'doctor',
-      },
-    });
-  } catch (error) {
-    console.error('Debug session error:', error);
-    return NextResponse.json(
-      {
-        success: false,
-        error: '调试失败：' + (error as Error).message,
-        user: null,
-      },
-      { status: 500 }
-    );
-  }
+  // 调试信息：打印所有请求信息
+  const sessionCookie = request.cookies.get('session');
+  const cookieStore = await cookies();
+  const allServerCookies = cookieStore.getAll();
+  
+  return NextResponse.json({
+    message: 'Session debug info',
+    requestCookie: {
+      hasCookie: !!sessionCookie,
+      value: sessionCookie?.value?.substring(0, 50) + '...',
+    },
+    serverCookies: allServerCookies.map(c => ({
+      name: c.name,
+      value: c.value?.substring(0, 20) + '...',
+    })),
+    requestHeaders: {
+      cookie: request.headers.get('cookie')?.substring(0, 100),
+      authorization: request.headers.get('authorization'),
+    },
+  });
 }

@@ -4,18 +4,12 @@ import { initializeScheduler, getSchedulerStatus } from '@/lib/scheduler';
 
 /**
  * 初始化定时任务
- * 注意：POST 方法用于手动初始化（需要校医权限）
- * 开机自动初始化请使用 GET 方法或 /api/_health/init 接口
  */
 export async function POST(request: NextRequest) {
   try {
     const user = await getSession();
     
-    // 检查是否为内部调用（用于系统初始化）
-    const url = new URL(request.url);
-    const internalCall = url.searchParams.get('internal') === 'true';
-
-    if (!internalCall && (!user || user.role !== 'doctor')) {
+    if (!user || user.role !== 'doctor') {
       return NextResponse.json(
         { success: false, error: '权限不足' },
         { status: 403 }
