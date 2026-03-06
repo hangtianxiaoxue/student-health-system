@@ -55,6 +55,7 @@ export default function HealthRecordsPage() {
   const [editingRecord, setEditingRecord] = useState<any>(null);
   const [debugData, setDebugData] = useState<any>(null);
   const [showDebugDialog, setShowDebugDialog] = useState(false);
+  const [creatingTestRecords, setCreatingTestRecords] = useState(false);
   const { toast } = useToast();
 
   useEffect(() => {
@@ -269,6 +270,49 @@ export default function HealthRecordsPage() {
         title: '保存失败',
         description: '请稍后重试',
       });
+    }
+  };
+
+  // 创建测试记录
+  const createTestRecords = async () => {
+    if (!confirm('确定要为所有学生创建测试记录吗？这将覆盖现有记录。')) {
+      return;
+    }
+
+    setCreatingTestRecords(true);
+
+    try {
+      const dateStr = format(selectedDate, 'yyyy-MM-dd');
+      const response = await apiPost('/api/debug/create-test-records', { date: dateStr });
+      const result = await response.json();
+
+      if (result.success) {
+        toast({
+          title: '测试记录创建成功',
+          description: result.message,
+        });
+        // 重新加载数据
+        loadStudentsAndRecords();
+        // 刷新调试信息
+        if (showDebugDialog) {
+          loadDebugData();
+        }
+      } else {
+        toast({
+          variant: 'destructive',
+          title: '创建测试记录失败',
+          description: result.error,
+        });
+      }
+    } catch (error) {
+      console.error('Failed to create test records:', error);
+      toast({
+        variant: 'destructive',
+        title: '创建测试记录失败',
+        description: '请稍后重试',
+      });
+    } finally {
+      setCreatingTestRecords(false);
     }
   };
 
@@ -687,7 +731,18 @@ export default function HealthRecordsPage() {
       <Dialog open={showDebugDialog} onOpenChange={setShowDebugDialog}>
         <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>数据库记录调试信息</DialogTitle>
+            <div className="flex justify-between items-center">
+              <DialogTitle>数据库记录调试信息</DialogTitle>
+              <Button
+                onClick={createTestRecords}
+                variant="default"
+                size="sm"
+                disabled={creatingTestRecords}
+              >
+                {creatingTestRecords && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                创建测试记录
+              </Button>
+            </div>
           </DialogHeader>
           <div className="space-y-4">
             {debugData && (
