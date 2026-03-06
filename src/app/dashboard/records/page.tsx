@@ -275,22 +275,33 @@ export default function HealthRecordsPage() {
 
   // 创建测试记录
   const createTestRecords = async () => {
+    console.log('🔧 开始创建测试记录...');
+    
     if (!confirm('确定要为所有学生创建测试记录吗？这将覆盖现有记录。')) {
+      console.log('🔧 用户取消了操作');
       return;
     }
 
+    console.log('🔧 用户确认创建测试记录');
     setCreatingTestRecords(true);
 
     try {
       const dateStr = format(selectedDate, 'yyyy-MM-dd');
+      console.log('🔧 日期:', dateStr);
+      console.log('🔧 发送API请求到: /api/debug/create-test-records');
+      
       const response = await apiPost('/api/debug/create-test-records', { date: dateStr });
+      console.log('🔧 API响应状态:', response.status);
+      
       const result = await response.json();
+      console.log('🔧 API响应数据:', result);
 
       if (result.success) {
         toast({
           title: '测试记录创建成功',
           description: result.message,
         });
+        console.log('🔧 测试记录创建成功:', result);
         // 重新加载数据
         loadStudentsAndRecords();
         // 刷新调试信息
@@ -303,9 +314,10 @@ export default function HealthRecordsPage() {
           title: '创建测试记录失败',
           description: result.error,
         });
+        console.error('🔧 创建测试记录失败:', result.error);
       }
     } catch (error) {
-      console.error('Failed to create test records:', error);
+      console.error('🔧 Failed to create test records:', error);
       toast({
         variant: 'destructive',
         title: '创建测试记录失败',
@@ -313,6 +325,7 @@ export default function HealthRecordsPage() {
       });
     } finally {
       setCreatingTestRecords(false);
+      console.log('🔧 创建测试记录流程结束');
     }
   };
 
