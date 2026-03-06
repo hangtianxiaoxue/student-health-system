@@ -17,8 +17,8 @@ interface SyncSettings {
 }
 
 export default function OfflinePage() {
-  // 从 localStorage 加载设置
-  const [autoSync, setAutoSync] = useState(false);
+  // 从 localStorage 加载设置，默认开启自动同步
+  const [autoSync, setAutoSync] = useState(true);
   const [syncInterval, setSyncInterval] = useState(5);
   const [dataRetentionDays, setDataRetentionDays] = useState(365);
 
