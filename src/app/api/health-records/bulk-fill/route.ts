@@ -88,14 +88,14 @@ export async function POST(request: NextRequest) {
         });
 
         if (existingRecord) {
-          console.log(`[批量填充] 找到现有记录: ${student.name}, isAutoFill: ${existingRecord.isAutoFill}`);
+          console.log(`[批量填充] 找到现有记录: ${student.name}, ID: ${existingRecord.id}, isAutoFill: ${existingRecord.isAutoFill}`);
           // 关键逻辑：
           // 1. forceOverwrite=true: 强制覆盖所有记录（包括手动填写的）
           // 2. forceOverwrite=false: 只覆盖自动填充的记录（isAutoFill=true）
           //    跳过手动填写的记录（isAutoFill=false）
           if (forceOverwrite || existingRecord.isAutoFill) {
             // 更新记录
-            await healthRecordManager.updateHealthRecord(existingRecord.id, {
+            const updated = await healthRecordManager.updateHealthRecord(existingRecord.id, {
               healthStatus: defaultHealthStatus,
               disposition: defaultDisposition,
               checkedBy: user.id,
@@ -103,7 +103,7 @@ export async function POST(request: NextRequest) {
               isAutoFill: true,  // 标记为自动填充
             });
             updatedCount++;
-            console.log(`[批量填充] 更新记录: ${student.name}`);
+            console.log(`[批量填充] 更新记录成功: ${student.name}, 更新后ID: ${updated?.id}`);
           } else {
             // 跳过手动填写的记录，不覆盖
             skippedCount++;
@@ -114,8 +114,8 @@ export async function POST(request: NextRequest) {
           // 创建新记录，标记为自动填充
           // 使用日期字符串，避免时区问题
           const newDate = new Date(targetDateStr + 'T00:00:00');
-          console.log(`[批量填充] 创建新记录: ${student.name}, 日期: ${newDate.toISOString()}`);
-          await healthRecordManager.createHealthRecord({
+          console.log(`[批量填充] 创建新记录: ${student.name}, 日期: ${newDate.toISOString()}, studentId: ${student.id}`);
+          const created = await healthRecordManager.createHealthRecord({
             studentId: student.id,
             date: newDate,
             checkType,
@@ -125,7 +125,7 @@ export async function POST(request: NextRequest) {
             isAutoFill: true,  // 标记为自动填充
           });
           successCount++;
-          console.log(`[批量填充] 创建记录成功: ${student.name}`);
+          console.log(`[批量填充] 创建记录成功: ${student.name}, 记录ID: ${created.id}`);
         }
       } catch (error) {
         console.error(`处理学生 ${student.name} 失败:`, error);

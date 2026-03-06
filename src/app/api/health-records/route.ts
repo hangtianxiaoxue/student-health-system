@@ -60,19 +60,23 @@ export async function GET(request: NextRequest) {
           { status: 403 }
         );
       }
-    } else if (user.role === 'teacher') {
-      // 班主任默认查看本班数据
-      if (user.classId) {
-        const classStudents = await studentManager.getStudents({
-          filters: { classId: user.classId },
-          limit: 10000,
-        });
-        const studentIds = new Set(classStudents.map(s => s.id));
-        records = records.filter(r => studentIds.has(r.studentId));
-      } else {
-        // 班主任没有分配班级，返回空列表
-        records = [];
+    } else {
+      // 没有指定班级或选择"全部班级"
+      if (user.role === 'teacher') {
+        // 班主任默认只能查看本班数据
+        if (user.classId) {
+          const classStudents = await studentManager.getStudents({
+            filters: { classId: user.classId },
+            limit: 10000,
+          });
+          const studentIds = new Set(classStudents.map(s => s.id));
+          records = records.filter(r => studentIds.has(r.studentId));
+        } else {
+          // 班主任没有分配班级，返回空列表
+          records = [];
+        }
       }
+      // 校医可以查看所有班级，不需要过滤
     }
 
     if (checkType) {
