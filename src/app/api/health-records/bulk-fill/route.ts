@@ -63,11 +63,18 @@ export async function POST(request: NextRequest) {
         });
 
         const targetDate = new Date(date);
-        const targetDateStr = targetDate.toISOString().split('T')[0];
+        // 使用本地时间格式，与前端查询保持一致
+        const year = targetDate.getFullYear();
+        const month = String(targetDate.getMonth() + 1).padStart(2, '0');
+        const day = String(targetDate.getDate()).padStart(2, '0');
+        const targetDateStr = `${year}-${month}-${day}`;
 
         const existingRecord = existingRecords.find(r => {
-          const recordDate = new Date(r.date).toISOString().split('T')[0];
-          return recordDate === targetDateStr;
+          const rDate = new Date(r.date);
+          const rYear = rDate.getFullYear();
+          const rMonth = String(rDate.getMonth() + 1).padStart(2, '0');
+          const rDay = String(rDate.getDate()).padStart(2, '0');
+          return `${rYear}-${rMonth}-${rDay}` === targetDateStr;
         });
 
         if (existingRecord) {
@@ -96,6 +103,7 @@ export async function POST(request: NextRequest) {
             healthStatus: defaultHealthStatus,
             disposition: defaultDisposition,
             checkedBy: user.id,
+            isChecked: true,  // 标记为已检测
             isAutoFill: true,  // 标记为自动填充
           });
           successCount++;
