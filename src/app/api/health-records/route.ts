@@ -128,18 +128,23 @@ export async function POST(request: NextRequest) {
     }
 
     // 检查是否已存在相同date、studentId和checkType的记录
-    const existingRecords = await healthRecordManager.getHealthRecords({
+    // 获取所有记录，然后按日期字符串过滤以避免时区问题
+    const allRecords = await healthRecordManager.getHealthRecords({
       filters: {
         studentId,
-        date: new Date(date),
         checkType,
       },
-      limit: 1,
+      limit: 10000,
     });
 
-    if (existingRecords.length > 0) {
+    // 在内存中过滤日期，使用 format 函数确保时区一致性
+    const existingRecord = allRecords.find(r => {
+      const recordDate = format(new Date(r.date), 'yyyy-MM-dd');
+      return recordDate === date;
+    });
+
+    if (existingRecord) {
       // 如果记录已存在，更新该记录
-      const existingRecord = existingRecords[0];
       const updatedRecord = await healthRecordManager.updateHealthRecord(existingRecord.id, {
         healthStatus,
         symptoms,

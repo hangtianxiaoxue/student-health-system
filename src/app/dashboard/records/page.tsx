@@ -81,12 +81,12 @@ export default function HealthRecordsPage() {
     setLoading(true);
     try {
       const dateStr = format(selectedDate, 'yyyy-MM-dd');
-      
+
       const studentParams = new URLSearchParams({
         ...(selectedClass !== 'all' && { classId: selectedClass }),
         ...(searchName && { name: searchName }),
       });
-      
+
       const [studentsRes, recordsRes] = await Promise.all([
         apiGet(`/api/students?${studentParams}`),
         apiGet(`/api/health-records?date=${dateStr}`),
@@ -99,6 +99,25 @@ export default function HealthRecordsPage() {
         throw new Error('获取学生列表失败');
       }
 
+      // 添加调试信息
+      console.log('📊 加载健康记录:', {
+        dateStr,
+        selectedClass,
+        searchName,
+        studentsCount: studentsData.data?.length || 0,
+        recordsCount: recordsData.data?.length || 0,
+        recordsSuccess: recordsData.success,
+      });
+
+      if (recordsData.success && recordsData.data?.length > 0) {
+        console.log('📋 健康记录详情:', recordsData.data.map((r: HealthRecord) => ({
+          studentId: r.studentId,
+          checkType: r.checkType,
+          healthStatus: r.healthStatus,
+          date: r.date,
+        })));
+      }
+
       const recordsByStudent = new Map<string, Map<'morning' | 'noon' | 'evening', HealthRecord>>();
       if (recordsData.success) {
         recordsData.data.forEach((record: HealthRecord) => {
@@ -108,6 +127,20 @@ export default function HealthRecordsPage() {
           recordsByStudent.get(record.studentId)!.set(record.checkType, record);
         });
       }
+
+      console.log('🗂️ 记录分组结果:', {
+        totalStudents: recordsByStudent.size,
+        recordsByStudent: Array.from(recordsByStudent.entries()).map(([studentId, records]) => ({
+          studentId,
+          records: Array.from(records.entries()),
+        })),
+      });
+
+      console.log('👥 学生列表:', studentsData.data.map((s: any) => ({
+        id: s.id,
+        name: s.name,
+        classId: s.classId,
+      })));
 
       const studentsWithRecords: StudentWithRecords[] = studentsData.data.map((student: any) => {
         const classData = classes.find(c => c.id === student.classId);
