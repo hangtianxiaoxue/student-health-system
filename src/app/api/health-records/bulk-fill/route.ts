@@ -19,7 +19,14 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { classId, date, checkType, defaultHealthStatus = 'normal', defaultDisposition = '正常' } = body;
+    const { 
+      classId, 
+      date, 
+      checkType, 
+      defaultHealthStatus = 'normal', 
+      defaultDisposition = '正常',
+      forceOverwrite = false  // 新增：是否强制覆盖所有记录（包括手动填写的）
+    } = body;
 
     if (!classId || !date || !checkType) {
       return NextResponse.json(
@@ -71,15 +78,18 @@ export async function POST(request: NextRequest) {
         });
 
         if (existingRecord) {
-          // 关键逻辑：只覆盖自动填充的记录（isAutoFill=true）
-          // 跳过手动填写的记录（isAutoFill=false）
-          if (existingRecord.isAutoFill) {
-            // 更新自动填充的记录
+          // 关键逻辑：
+          // 1. forceOverwrite=true: 强制覆盖所有记录（包括手动填写的）
+          // 2. forceOverwrite=false: 只覆盖自动填充的记录（isAutoFill=true）
+          //    跳过手动填写的记录（isAutoFill=false）
+          if (forceOverwrite || existingRecord.isAutoFill) {
+            // 更新记录
             await healthRecordManager.updateHealthRecord(existingRecord.id, {
               healthStatus: defaultHealthStatus,
               disposition: defaultDisposition,
               checkedBy: user.id,
-              symptoms: defaultHealthStatus === 'normal' ? null : existingRecord.symptoms,  // 正常时清除症状
+              symptoms: defaultHealthStatus === 'normal' ? null : existingRecord.symptoms,
+              isAutoFill: true,  // 标记为自动填充
             });
             updatedCount++;
           } else {

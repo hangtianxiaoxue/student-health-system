@@ -44,6 +44,9 @@ async function executeAutoFill(checkType: 'morning' | 'noon' | 'evening') {
     const currentHour = today.getHours();
     const currentMinute = today.getMinutes();
 
+    console.log(`[${new Date().toISOString()}] ${checkType} 自动填充 - 当前时间: ${currentHour}:${currentMinute}, 日期: ${todayStr}`);
+    console.log(`[${new Date().toISOString()}] ${checkType} 自动填充 - 启用规则数量: ${activeRules.length}`);
+
     let totalProcessed = 0;
     let totalSuccess = 0;
     let totalSkipped = 0;
@@ -52,6 +55,7 @@ async function executeAutoFill(checkType: 'morning' | 'noon' | 'evening') {
     for (const rule of activeRules) {
       // 检查年份是否匹配
       if (rule.year !== today.getFullYear()) {
+        console.log(`[${new Date().toISOString()}] 规则 "${rule.name}" 年份不匹配: 规则年份=${rule.year}, 当前年份=${today.getFullYear()}`);
         continue;
       }
 
@@ -62,8 +66,11 @@ async function executeAutoFill(checkType: 'morning' | 'noon' | 'evening') {
       });
 
       if (!ruleDates.includes(todayStr)) {
+        console.log(`[${new Date().toISOString()}] 规则 "${rule.name}" 日期不匹配: 今天=${todayStr}, 规则日期=[${ruleDates.slice(0, 5).join(', ')}...]`);
         continue;
       }
+
+      console.log(`[${new Date().toISOString()}] 规则 "${rule.name}" 匹配成功，开始执行...`);
 
       // 获取规则指定的时间
       let ruleTime: string;
@@ -88,7 +95,10 @@ async function executeAutoFill(checkType: 'morning' | 'noon' | 'evening') {
       const currentTimeInMinutes = currentHour * 60 + currentMinute;
       const timeDiff = Math.abs(currentTimeInMinutes - ruleTimeInMinutes);
 
+      console.log(`[${new Date().toISOString()}] 规则 "${rule.name}" 时间检查: 规则时间=${ruleTime}, 当前时间=${currentHour}:${currentMinute}, 时间差=${timeDiff}分钟`);
+
       if (timeDiff > 5) {
+        console.log(`[${new Date().toISOString()}] 规则 "${rule.name}" 时间不在容差范围内，跳过`);
         continue;
       }
 
@@ -103,6 +113,8 @@ async function executeAutoFill(checkType: 'morning' | 'noon' | 'evening') {
         console.log(`[${new Date().toISOString()}] 规则 "${rule.name}" 没有关联的学生，跳过`);
         continue;
       }
+
+      console.log(`[${new Date().toISOString()}] 规则 "${rule.name}" 找到 ${students.length} 个学生，开始填充...`);
 
       // 直接调用healthRecordManager进行填充
       let ruleSuccess = 0;
