@@ -44,6 +44,23 @@ export default function AutoFillPage() {
   const [ruleStudentCounts, setRuleStudentCounts] = useState<Record<string, number>>({});
   const [triggerDate, setTriggerDate] = useState<Date>(new Date());  // 触发填充的日期
 
+  // 获取规则的日期范围
+  const getRuleDateRange = (dates: Date[]) => {
+    if (!dates || dates.length === 0) return { start: '-', end: '-', count: 0 };
+    const sortedDates = dates.map(d => new Date(d)).sort((a, b) => a.getTime() - b.getTime());
+    return {
+      start: format(sortedDates[0], 'yyyy-MM-dd'),
+      end: format(sortedDates[sortedDates.length - 1], 'yyyy-MM-dd'),
+      count: dates.length,
+    };
+  };
+
+  // 检查触发日期是否在规则日期范围内
+  const isDateInRule = (dates: Date[], targetDate: Date) => {
+    const dateStr = format(targetDate, 'yyyy-MM-dd');
+    return dates.some(d => format(d, 'yyyy-MM-dd') === dateStr);
+  };
+
   useEffect(() => {
     loadRules();
     loadClasses();
@@ -243,18 +260,37 @@ export default function AutoFillPage() {
 
       if (data.success) {
         toast.success(`触发完成：${data.message}`);
+
+        // 检查是否有错误结果
         if (data.results && data.results.length > 0) {
           data.results.forEach((result: any) => {
-            if (result.studentCount === 0) {
-              // 如果没有学生，显示详细提示
+            if (result.error === '日期不匹配') {
+              // 日期不匹配错误
+              const dateRange = result.ruleDates && result.ruleDates.length > 0
+                ? `${result.ruleDates[0]} 至 ${result.ruleDates[result.ruleDates.length - 1]}`
+                : '未配置';
+              toast.error(`规则 "${result.ruleName}": 日期不匹配`, {
+                description: `规则日期范围：${dateRange}，目标日期：${result.targetDate}`,
+                duration: 8000,
+              });
+            } else if (result.studentCount === 0) {
+              // 没有学生
               toast.error(`规则 "${result.ruleName}": ${result.message}`, {
                 description: result.hint || '',
                 duration: 8000,
               });
-            } else {
+            } else if (result.total > 0 && (result.success > 0 || result.updated > 0)) {
               // 正常执行，显示成功信息
               toast.success(`规则 "${result.ruleName}": ${result.message}`);
             }
+          });
+        }
+
+        // 检查是否没有数据被处理
+        if (data.totalProcessed === 0) {
+          toast.warning('没有数据被填充', {
+            description: '可能原因：规则日期不匹配、班级没有学生或规则未启用',
+            duration: 6000,
           });
         }
       } else {
@@ -558,14 +594,22 @@ export default function AutoFillPage() {
                   className="border rounded-lg p-4 hover:bg-muted/50 transition-colors"
                 >
                   <div className="flex items-start justify-between mb-3">
-                    <div>
+                    <div className="flex-1">
                       <h3 className="font-semibold">{rule.name}</h3>
                       <p className="text-sm text-muted-foreground">
                         {rule.year}年 · {rule.classIds.length}个班级 · {rule.dates.length}天 · 约 {ruleStudentCounts[rule.id!] || 0}名学生
                       </p>
+                      <p className="text-xs text-muted-foreground mt-1">
+                        日期范围：{getRuleDateRange(rule.dates).start} 至 {getRuleDateRange(rule.dates).end}
+                      </p>
                       {(ruleStudentCounts[rule.id!] || 0) === 0 && rule.classIds.length > 0 && (
                         <p className="text-xs text-yellow-600 mt-1">
                           ⚠️ 该规则关联的班级没有学生
+                        </p>
+                      )}
+                      {rule.status === 'active' && !isDateInRule(rule.dates, triggerDate) && (
+                        <p className="text-xs text-orange-600 mt-1">
+                          ⚠️ 当前选择的日期 {format(triggerDate, 'yyyy-MM-dd')} 不在规则日期范围内
                         </p>
                       )}
                     </div>

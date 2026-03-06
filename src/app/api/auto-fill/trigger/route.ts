@@ -116,13 +116,30 @@ export async function POST(request: NextRequest) {
 
       if (!ruleDates.includes(targetDateStr)) {
         console.log(`[手动触发] 规则 "${rule.name}" 日期不匹配，跳过`);
+        console.log(`[手动触发] 规则日期范围: ${ruleDates.slice(0, 5).join(', ')}...${ruleDates.length > 5 ? ` (共${ruleDates.length}天)` : ''}`);
+        console.log(`[手动触发] 目标日期: ${targetDateStr}`);
+
+        // 添加到结果中，便于前端显示
+        results.push({
+          ruleId: rule.id,
+          ruleName: rule.name,
+          success: 0,
+          updated: 0,
+          skipped: 0,
+          total: 0,
+          error: '日期不匹配',
+          ruleDates: ruleDates.slice(0, 10), // 显示前10个日期
+          targetDate: targetDateStr,
+        });
         continue;
       }
 
       console.log(`[手动触发] 规则时间: ${ruleTime}`);
+      console.log(`[手动触发] 规则日期包含目标日期: ✓`);
 
       // 获取班级ID列表
       const classIds = rule.classIds as string[];
+      console.log(`[手动触发] 规则关联班级数: ${classIds.length}`);
       const students = [];
 
       // 获取规则指定的班级的所有学生
