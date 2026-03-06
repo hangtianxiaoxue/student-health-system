@@ -42,6 +42,7 @@ export default function AutoFillPage() {
   const [classes, setClasses] = useState<Array<{ id: string; name: string; studentCount?: number }>>([]);
   const [triggering, setTriggering] = useState(false);
   const [ruleStudentCounts, setRuleStudentCounts] = useState<Record<string, number>>({});
+  const [triggerDate, setTriggerDate] = useState<Date>(new Date());  // 触发填充的日期
 
   useEffect(() => {
     loadRules();
@@ -219,8 +220,14 @@ export default function AutoFillPage() {
   };
 
   const handleTriggerFill = async (ruleId: string, checkType: 'morning' | 'noon' | 'evening') => {
+    if (!confirm(`确定要立即执行自动填充吗？\n\n日期：${format(triggerDate, 'yyyy-MM-dd')}\n类型：${checkType}`)) {
+      return;
+    }
+
     setTriggering(true);
     try {
+      const dateStr = format(triggerDate, 'yyyy-MM-dd');
+
       const response = await fetch('/api/auto-fill/trigger', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -228,6 +235,7 @@ export default function AutoFillPage() {
         body: JSON.stringify({
           ruleId,
           checkType,
+          date: dateStr,
         }),
       });
 
@@ -513,6 +521,36 @@ export default function AutoFillPage() {
       {rules.length > 0 && (
         <Card>
           <CardContent className="p-6">
+            {/* 日期选择器 */}
+            <div className="mb-6 flex items-center gap-4">
+              <Label className="flex items-center gap-2">
+                <CalendarIcon className="h-4 w-4" />
+                手动触发日期：
+              </Label>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button variant="outline">
+                    {format(triggerDate, 'yyyy-MM-dd')}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0" align="start">
+                  <Calendar
+                    mode="single"
+                    selected={triggerDate}
+                    onSelect={(date) => {
+                      if (date) {
+                        setTriggerDate(date);
+                      }
+                    }}
+                    initialFocus
+                  />
+                </PopoverContent>
+              </Popover>
+              <p className="text-sm text-muted-foreground">
+                点击下方的播放按钮将填充此日期的数据
+              </p>
+            </div>
+
             <div className="space-y-4">
               {rules.map((rule) => (
                 <div
@@ -557,7 +595,7 @@ export default function AutoFillPage() {
                           size="sm"
                           onClick={() => handleTriggerFill(rule.id!, 'morning')}
                           disabled={triggering}
-                          title="立即执行晨检填充"
+                          title={`填充 ${format(triggerDate, 'yyyy-MM-dd')} 的晨检数据`}
                         >
                           <Play className="h-3 w-3" />
                         </Button>
@@ -574,7 +612,7 @@ export default function AutoFillPage() {
                           size="sm"
                           onClick={() => handleTriggerFill(rule.id!, 'noon')}
                           disabled={triggering}
-                          title="立即执行午检填充"
+                          title={`填充 ${format(triggerDate, 'yyyy-MM-dd')} 的午检数据`}
                         >
                           <Play className="h-3 w-3" />
                         </Button>
@@ -591,7 +629,7 @@ export default function AutoFillPage() {
                           size="sm"
                           onClick={() => handleTriggerFill(rule.id!, 'evening')}
                           disabled={triggering}
-                          title="立即执行晚检填充"
+                          title={`填充 ${format(triggerDate, 'yyyy-MM-dd')} 的晚检数据`}
                         >
                           <Play className="h-3 w-3" />
                         </Button>
