@@ -546,6 +546,29 @@ export default function HealthRecordsPage() {
             <div>班级ID: {user?.classId || '无'}</div>
             <div>是否校医: {String(user?.role === 'doctor')}</div>
             <div>是否班主任: {String(user?.role === 'teacher')}</div>
+            <div className="pt-2 border-t border-yellow-300 mt-2">
+              <div className="font-semibold">诊断工具：</div>
+              <div className="mt-1">
+                <a href="/debug/diagnosis" target="_blank" className="text-blue-600 hover:underline">
+                  打开检测记录诊断工具
+                </a>
+              </div>
+              <div className="text-yellow-700 mt-1">
+                如果检测记录显示"未检测"，请使用诊断工具检查数据库中是否有记录
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* 提示信息 */}
+      {students.length > 0 && students.every(s => !s.morningRecord && !s.noonRecord && !s.eveningRecord) && (
+        <Card className="border-blue-500 bg-blue-50">
+          <CardContent className="py-4">
+            <div className="flex items-center gap-2 text-sm text-blue-900">
+              <CheckCircle2 className="h-4 w-4" />
+              <span>当前日期没有检测记录，点击"晨检填充"、"午检填充"或"晚检填充"按钮批量填充数据</span>
+            </div>
           </CardContent>
         </Card>
       )}
