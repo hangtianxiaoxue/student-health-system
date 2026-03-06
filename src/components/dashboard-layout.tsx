@@ -72,6 +72,7 @@ export default function DashboardLayout({
     { value: 'admin-teachers', label: '班主任管理', icon: User },
     { value: 'offline', label: '离线设置', icon: Wifi },
   ] : [
+    { value: 'overview', label: '系统概览', icon: BarChart3 },
     { value: 'students', label: '学生管理', icon: Users },
     { value: 'records', label: '晨午晚检', icon: Activity },
     { value: 'profile', label: '个人信息', icon: User },
