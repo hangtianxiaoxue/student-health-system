@@ -26,7 +26,7 @@ export async function GET(request: NextRequest) {
     console.log('[调试] 检查日期:', date);
 
     // 获取所有健康记录
-    const allRecords = await healthRecordManager.getHealthRecords({ limit: 10000 });
+    const allRecords = await healthRecordManager.getHealthRecords({ limit: 1000000 });
     console.log('[调试] 数据库中总记录数:', allRecords.length);
 
     // 过滤出指定日期的记录（使用 format 函数）
@@ -40,7 +40,7 @@ export async function GET(request: NextRequest) {
 
     // 获取学生信息
     const studentMap = new Map();
-    const students = await studentManager.getStudents({ limit: 10000 });
+    const students = await studentManager.getStudents({ limit: 1000000 });
     students.forEach(s => studentMap.set(s.id, s));
 
     // 补充学生信息

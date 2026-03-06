@@ -42,7 +42,7 @@ export async function POST(request: NextRequest) {
     }
 
     // 获取所有学生
-    const students = await studentManager.getStudents({ limit: 10000 });
+    const students = await studentManager.getStudents({ limit: 1000000 });
 
     console.log(`[批量填充测试] 找到 ${students.length} 个学生`);
 

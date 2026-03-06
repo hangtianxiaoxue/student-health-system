@@ -26,7 +26,7 @@ export async function POST(request: NextRequest) {
     // 构建查询条件
     const conditions: any = {
       skip: 0,
-      limit: 10000, // 获取足够多的数据
+      limit: 1000000,
     };
 
     // 班主任只能查询自己班级的数据
@@ -48,7 +48,7 @@ export async function POST(request: NextRequest) {
 
     // 构建健康记录查询条件
     const recordConditions: any = {
-      limit: 100000,
+      limit: 1000000,
     };
 
     // 添加日期范围过滤（使用数据库查询优化性能）

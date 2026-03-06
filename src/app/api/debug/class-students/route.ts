@@ -23,7 +23,7 @@ export async function GET(request: NextRequest) {
     const allClasses = await classManager.getAllClasses();
 
     // 获取所有学生（采样100条）
-    const allStudents = await studentManager.getStudents({ limit: 10000 });
+    const allStudents = await studentManager.getStudents({ limit: 1000000 });
 
     // 计算每个班级的学生数量
     const classStats = allClasses.map(cls => {

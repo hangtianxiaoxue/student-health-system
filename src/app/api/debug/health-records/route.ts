@@ -22,7 +22,7 @@ export async function GET(request: NextRequest) {
     const date = searchParams.get('date');
 
     // 获取所有健康记录
-    const allRecords = await healthRecordManager.getHealthRecords({ limit: 10000 });
+    const allRecords = await healthRecordManager.getHealthRecords({ limit: 1000000 });
 
     // 按日期过滤
     let filteredRecords = allRecords;
@@ -34,7 +34,7 @@ export async function GET(request: NextRequest) {
     }
 
     // 获取学生信息
-    const students = await studentManager.getStudents({ limit: 10000 });
+    const students = await studentManager.getStudents({ limit: 1000000 });
     const studentMap = new Map(students.map(s => [s.id, s]));
 
     // 组合数据

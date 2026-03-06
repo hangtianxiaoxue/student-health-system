@@ -45,7 +45,7 @@ export async function POST(request: NextRequest) {
 
     console.log('🔧 [后端] 开始获取学生列表...');
     // 获取所有学生
-    const students = await studentManager.getStudents({ limit: 10000 });
+    const students = await studentManager.getStudents({ limit: 1000000 });
     console.log('🔧 [后端] 获取到', students.length, '个学生');
 
     if (students.length === 0) {
@@ -72,7 +72,7 @@ export async function POST(request: NextRequest) {
               studentId: student.id,
               checkType,
             },
-            limit: 10000,
+            limit: 1000000,
           });
 
           const existingRecord = existingRecords.find(r => {

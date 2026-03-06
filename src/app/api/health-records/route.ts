@@ -20,7 +20,7 @@ export async function GET(request: NextRequest) {
     const checkType = searchParams.get('checkType');
     const studentName = searchParams.get('studentName');
 
-    let records = await healthRecordManager.getHealthRecords({ limit: 10000 });
+    let records = await healthRecordManager.getHealthRecords({ limit: 1000000 });
 
     // 过滤记录 - 使用 format 函数确保时区一致性
     if (date) {
@@ -36,7 +36,7 @@ export async function GET(request: NextRequest) {
         // 校医可以查看指定班级
         const classStudents = await studentManager.getStudents({
           filters: { classId },
-          limit: 10000,
+          limit: 1000000,
         });
         const studentIds = new Set(classStudents.map(s => s.id));
         records = records.filter(r => studentIds.has(r.studentId));
@@ -50,7 +50,7 @@ export async function GET(request: NextRequest) {
         }
         const classStudents = await studentManager.getStudents({
           filters: { classId },
-          limit: 10000,
+          limit: 1000000,
         });
         const studentIds = new Set(classStudents.map(s => s.id));
         records = records.filter(r => studentIds.has(r.studentId));
@@ -67,7 +67,7 @@ export async function GET(request: NextRequest) {
         if (user.classId) {
           const classStudents = await studentManager.getStudents({
             filters: { classId: user.classId },
-            limit: 10000,
+            limit: 1000000,
           });
           const studentIds = new Set(classStudents.map(s => s.id));
           records = records.filter(r => studentIds.has(r.studentId));
@@ -138,7 +138,7 @@ export async function POST(request: NextRequest) {
         studentId,
         checkType,
       },
-      limit: 10000,
+      limit: 1000000,
     });
 
     // 在内存中过滤日期，使用 format 函数确保时区一致性

@@ -39,7 +39,7 @@ export async function GET(request: NextRequest) {
     const allClasses = await classManager.getAllClasses();
 
     // 获取所有学生
-    const allStudents = await studentManager.getStudents({ limit: 10000 });
+    const allStudents = await studentManager.getStudents({ limit: 1000000 });
 
     // 解析规则的classIds
     const ruleClassIds = rule.classIds as string[];
