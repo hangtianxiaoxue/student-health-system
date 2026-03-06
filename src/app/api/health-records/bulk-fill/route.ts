@@ -28,7 +28,10 @@ export async function POST(request: NextRequest) {
       forceOverwrite = false  // 新增：是否强制覆盖所有记录（包括手动填写的）
     } = body;
 
+    console.log(`[批量填充] 接收请求:`, { classId, date, checkType, forceOverwrite });
+
     if (!classId || !date || !checkType) {
+      console.error(`[批量填充] 缺少参数:`, { classId, date, checkType });
       return NextResponse.json(
         { success: false, error: '缺少必要参数: classId, date, checkType' },
         { status: 400 }
@@ -47,7 +50,10 @@ export async function POST(request: NextRequest) {
       });
     }
 
+    console.log(`[批量填充] 找到 ${students.length} 个学生`);
+
     if (students.length === 0) {
+      console.warn(`[批量填充] 班级没有学生: ${classId}`);
       return NextResponse.json(
         { success: false, error: '该班级没有学生' },
         { status: 400 }
@@ -115,7 +121,9 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    return NextResponse.json({
+    console.log(`[批量填充] 完成 - 成功: ${successCount}, 更新: ${updatedCount}, 跳过: ${skippedCount}, 总计: ${students.length}`);
+
+    const result = {
       success: true,
       message: `批量填充完成：创建 ${successCount} 条，更新 ${updatedCount} 条，跳过 ${skippedCount} 条`,
       successCount,
@@ -123,7 +131,11 @@ export async function POST(request: NextRequest) {
       skippedCount,
       total: students.length,
       skippedRecords: skippedRecords.length > 0 ? skippedRecords : undefined,
-    });
+    };
+
+    console.log(`[批量填充] 返回结果:`, result);
+
+    return NextResponse.json(result);
   } catch (error) {
     console.error('Bulk fill health records error:', error);
     return NextResponse.json(

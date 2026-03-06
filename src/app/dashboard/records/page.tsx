@@ -311,11 +311,16 @@ export default function HealthRecordsPage() {
 
   // 批量填充为正常
   const bulkFillNormal = async (checkType: 'morning' | 'noon' | 'evening' | 'all') => {
+    console.log('[批量填充] 开始执行，checkType:', checkType);
+
     if (!confirm('确定要将所有学生设置为正常吗？此操作将覆盖现有记录。')) {
+      console.log('[批量填充] 用户取消操作');
       return;
     }
 
+    console.log('[批量填充] 用户确认，开始填充');
     setBulkFilling(true);
+
     try {
       const dateStr = format(selectedDate, 'yyyy-MM-dd');
       const checkTypes = checkType === 'all' ? ['morning', 'noon', 'evening'] : [checkType];
@@ -334,6 +339,8 @@ export default function HealthRecordsPage() {
           checkType: type,
         });
 
+        console.log(`[批量填充] ${type} 响应状态:`, response.status);
+
         if (!response.ok) {
           const errorText = await response.text();
           console.error(`[批量填充] HTTP错误 ${response.status}:`, errorText);
@@ -348,6 +355,7 @@ export default function HealthRecordsPage() {
           totalUpdated += result.updatedCount || 0;
           totalSkipped += result.skippedCount || 0;
         } else {
+          console.error(`[批量填充] ${type} 失败:`, result);
           toast({
             variant: 'destructive',
             title: '批量填充失败',
@@ -365,7 +373,9 @@ export default function HealthRecordsPage() {
         description: `成功 ${totalSuccess} 条，更新 ${totalUpdated} 条${totalSkipped > 0 ? `，跳过 ${totalSkipped} 条` : ''}`,
       });
 
+      console.log('[批量填充] 开始刷新数据...');
       await loadStudentsAndRecords();
+      console.log('[批量填充] 数据刷新完成');
     } catch (error) {
       console.error('[批量填充] 异常:', error);
       toast({
@@ -374,6 +384,7 @@ export default function HealthRecordsPage() {
         description: error instanceof Error ? error.message : '请稍后重试',
       });
     } finally {
+      console.log('[批量填充] 结束，重置加载状态');
       setBulkFilling(false);
     }
   };
