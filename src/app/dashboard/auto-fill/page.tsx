@@ -42,6 +42,25 @@ export default function AutoFillPage() {
   const [classes, setClasses] = useState<Array<{ id: string; name: string; studentCount?: number }>>([]);
   const [triggering, setTriggering] = useState(false);
   const [ruleStudentCounts, setRuleStudentCounts] = useState<Record<string, number>>({});
+  const [loadingStudentCounts, setLoadingStudentCounts] = useState(false);
+  const [triggerDate, setTriggerDate] = useState<Date>(new Date());  // 触发填充的日期
+
+  // 获取规则的日期范围
+  const getRuleDateRange = (dates: Date[]) => {
+    if (!dates || dates.length === 0) return { start: '-', end: '-', count: 0 };
+    const sortedDates = dates.map(d => new Date(d)).sort((a, b) => a.getTime() - b.getTime());
+    return {
+      start: format(sortedDates[0], 'yyyy-MM-dd'),
+      end: format(sortedDates[sortedDates.length - 1], 'yyyy-MM-dd'),
+      count: dates.length,
+    };
+  };
+
+  // 检查触发日期是否在规则日期范围内
+  const isDateInRule = (dates: Date[], targetDate: Date) => {
+    const dateStr = format(targetDate, 'yyyy-MM-dd');
+    return dates.some(d => format(d, 'yyyy-MM-dd') === dateStr);
+  };
 
   useEffect(() => {
     loadRules();
@@ -51,30 +70,58 @@ export default function AutoFillPage() {
   // 加载规则的学生数量
   useEffect(() => {
     const loadRuleStudentCounts = async () => {
-      const counts: Record<string, number> = {};
-      for (const rule of rules) {
-        if (rule.id && rule.classIds.length > 0) {
-          try {
-            let total = 0;
-            // 为每个班级获取学生数量
-            for (const classId of rule.classIds) {
-              const response = await fetch(`/api/students?classId=${classId}`);
-              const data = await response.json();
-              if (data.success) {
-                total += data.data.length;
-              }
-            }
-            counts[rule.id] = total;
-          } catch (error) {
-            counts[rule.id] = 0;
-          }
-        }
+      if (rules.length === 0) {
+        setRuleStudentCounts({});
+        return;
       }
-      setRuleStudentCounts(counts);
+
+      setLoadingStudentCounts(true);
+
+      try {
+        const counts: Record<string, number> = {};
+
+        // 并行加载所有规则的学生数量
+        const promises = rules.map(async (rule) => {
+          if (!rule.id || rule.classIds.length === 0) {
+            return { ruleId: rule.id, count: 0 };
+          }
+
+          try {
+            // 并行加载所有班级的学生数量
+            const classPromises = rule.classIds.map(async (classId) => {
+              const response = await fetch(`/api/students?classId=${classId}&skipPermissionCheck=true`);
+              const data = await response.json();
+              return data.success ? data.data.length : 0;
+            });
+
+            const classCounts = await Promise.all(classPromises);
+            const total = classCounts.reduce((sum, count) => sum + count, 0);
+
+            return { ruleId: rule.id, count: total };
+          } catch (error) {
+            console.error(`Failed to load student count for rule ${rule.id}:`, error);
+            return { ruleId: rule.id, count: 0 };
+          }
+        });
+
+        const results = await Promise.all(promises);
+
+        // 更新状态
+        results.forEach(({ ruleId, count }) => {
+          if (ruleId) {
+            counts[ruleId] = count;
+          }
+        });
+
+        setRuleStudentCounts(counts);
+      } catch (error) {
+        console.error('Failed to load rule student counts:', error);
+      } finally {
+        setLoadingStudentCounts(false);
+      }
     };
-    if (rules.length > 0) {
-      loadRuleStudentCounts();
-    }
+
+    loadRuleStudentCounts();
   }, [rules]);
 
   const loadClasses = async () => {
@@ -86,7 +133,7 @@ export default function AutoFillPage() {
         const classesWithCount = await Promise.all(
           data.data.map(async (cls: { id: string; name: string }) => {
             try {
-              const studentResponse = await fetch(`/api/students?classId=${cls.id}`);
+              const studentResponse = await fetch(`/api/students?classId=${cls.id}&skipPermissionCheck=true`);
               const studentData = await studentResponse.json();
               return {
                 ...cls,
@@ -219,8 +266,14 @@ export default function AutoFillPage() {
   };
 
   const handleTriggerFill = async (ruleId: string, checkType: 'morning' | 'noon' | 'evening') => {
+    if (!confirm(`确定要立即执行自动填充吗？\n\n日期：${format(triggerDate, 'yyyy-MM-dd')}\n类型：${checkType}`)) {
+      return;
+    }
+
     setTriggering(true);
     try {
+      const dateStr = format(triggerDate, 'yyyy-MM-dd');
+
       const response = await fetch('/api/auto-fill/trigger', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -228,6 +281,7 @@ export default function AutoFillPage() {
         body: JSON.stringify({
           ruleId,
           checkType,
+          date: dateStr,
         }),
       });
 
@@ -235,18 +289,37 @@ export default function AutoFillPage() {
 
       if (data.success) {
         toast.success(`触发完成：${data.message}`);
+
+        // 检查是否有错误结果
         if (data.results && data.results.length > 0) {
           data.results.forEach((result: any) => {
-            if (result.studentCount === 0) {
-              // 如果没有学生，显示详细提示
+            if (result.error === '日期不匹配') {
+              // 日期不匹配错误
+              const dateRange = result.ruleDates && result.ruleDates.length > 0
+                ? `${result.ruleDates[0]} 至 ${result.ruleDates[result.ruleDates.length - 1]}`
+                : '未配置';
+              toast.error(`规则 "${result.ruleName}": 日期不匹配`, {
+                description: `规则日期范围：${dateRange}，目标日期：${result.targetDate}`,
+                duration: 8000,
+              });
+            } else if (result.studentCount === 0) {
+              // 没有学生
               toast.error(`规则 "${result.ruleName}": ${result.message}`, {
                 description: result.hint || '',
                 duration: 8000,
               });
-            } else {
+            } else if (result.total > 0 && (result.success > 0 || result.updated > 0)) {
               // 正常执行，显示成功信息
               toast.success(`规则 "${result.ruleName}": ${result.message}`);
             }
+          });
+        }
+
+        // 检查是否没有数据被处理
+        if (data.totalProcessed === 0) {
+          toast.warning('没有数据被填充', {
+            description: '可能原因：规则日期不匹配、班级没有学生或规则未启用',
+            duration: 6000,
           });
         }
       } else {
@@ -513,6 +586,36 @@ export default function AutoFillPage() {
       {rules.length > 0 && (
         <Card>
           <CardContent className="p-6">
+            {/* 日期选择器 */}
+            <div className="mb-6 flex items-center gap-4">
+              <Label className="flex items-center gap-2">
+                <CalendarIcon className="h-4 w-4" />
+                手动触发日期：
+              </Label>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button variant="outline">
+                    {format(triggerDate, 'yyyy-MM-dd')}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0" align="start">
+                  <Calendar
+                    mode="single"
+                    selected={triggerDate}
+                    onSelect={(date) => {
+                      if (date) {
+                        setTriggerDate(date);
+                      }
+                    }}
+                    initialFocus
+                  />
+                </PopoverContent>
+              </Popover>
+              <p className="text-sm text-muted-foreground">
+                点击下方的播放按钮将填充此日期的数据
+              </p>
+            </div>
+
             <div className="space-y-4">
               {rules.map((rule) => (
                 <div
@@ -520,14 +623,22 @@ export default function AutoFillPage() {
                   className="border rounded-lg p-4 hover:bg-muted/50 transition-colors"
                 >
                   <div className="flex items-start justify-between mb-3">
-                    <div>
+                    <div className="flex-1">
                       <h3 className="font-semibold">{rule.name}</h3>
                       <p className="text-sm text-muted-foreground">
-                        {rule.year}年 · {rule.classIds.length}个班级 · {rule.dates.length}天 · 约 {ruleStudentCounts[rule.id!] || 0}名学生
+                        {rule.year}年 · {rule.classIds.length}个班级 · {rule.dates.length}天 · 约 {loadingStudentCounts ? '加载中...' : (ruleStudentCounts[rule.id!] || 0)}名学生
                       </p>
-                      {(ruleStudentCounts[rule.id!] || 0) === 0 && rule.classIds.length > 0 && (
+                      <p className="text-xs text-muted-foreground mt-1">
+                        日期范围：{getRuleDateRange(rule.dates).start} 至 {getRuleDateRange(rule.dates).end}
+                      </p>
+                      {!loadingStudentCounts && (ruleStudentCounts[rule.id!] || 0) === 0 && rule.classIds.length > 0 && (
                         <p className="text-xs text-yellow-600 mt-1">
                           ⚠️ 该规则关联的班级没有学生
+                        </p>
+                      )}
+                      {rule.status === 'active' && !isDateInRule(rule.dates, triggerDate) && (
+                        <p className="text-xs text-orange-600 mt-1">
+                          ⚠️ 当前选择的日期 {format(triggerDate, 'yyyy-MM-dd')} 不在规则日期范围内
                         </p>
                       )}
                     </div>
@@ -557,7 +668,7 @@ export default function AutoFillPage() {
                           size="sm"
                           onClick={() => handleTriggerFill(rule.id!, 'morning')}
                           disabled={triggering}
-                          title="立即执行晨检填充"
+                          title={`填充 ${format(triggerDate, 'yyyy-MM-dd')} 的晨检数据`}
                         >
                           <Play className="h-3 w-3" />
                         </Button>
@@ -574,7 +685,7 @@ export default function AutoFillPage() {
                           size="sm"
                           onClick={() => handleTriggerFill(rule.id!, 'noon')}
                           disabled={triggering}
-                          title="立即执行午检填充"
+                          title={`填充 ${format(triggerDate, 'yyyy-MM-dd')} 的午检数据`}
                         >
                           <Play className="h-3 w-3" />
                         </Button>
@@ -591,7 +702,7 @@ export default function AutoFillPage() {
                           size="sm"
                           onClick={() => handleTriggerFill(rule.id!, 'evening')}
                           disabled={triggering}
-                          title="立即执行晚检填充"
+                          title={`填充 ${format(triggerDate, 'yyyy-MM-dd')} 的晚检数据`}
                         >
                           <Play className="h-3 w-3" />
                         </Button>

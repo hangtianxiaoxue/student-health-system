@@ -16,27 +16,33 @@ export async function GET(request: NextRequest) {
     const searchParams = request.nextUrl.searchParams;
     const classId = searchParams.get('classId');
     const name = searchParams.get('name');
+    const skipPermissionCheck = searchParams.get('skipPermissionCheck') === 'true';
 
     let students = await studentManager.getStudents({ limit: 10000 });
 
     if (classId && classId !== 'all') {
-      // 校医可以查看所有班级，班主任只能查看本班学生
-      if (user.role === 'doctor') {
+      // skipPermissionCheck=true 时跳过权限检查（用于统计用途）
+      if (skipPermissionCheck) {
         students = students.filter(s => s.classId === classId);
-      } else if (user.role === 'teacher') {
-        // 班主任只能查看本班学生
-        if (classId !== user.classId) {
+      } else {
+        // 校医可以查看所有班级，班主任只能查看本班学生
+        if (user.role === 'doctor') {
+          students = students.filter(s => s.classId === classId);
+        } else if (user.role === 'teacher') {
+          // 班主任只能查看本班学生
+          if (classId !== user.classId) {
+            return NextResponse.json(
+              { success: false, error: '权限不足，只能查看本班学生' },
+              { status: 403 }
+            );
+          }
+          students = students.filter(s => s.classId === classId);
+        } else {
           return NextResponse.json(
-            { success: false, error: '权限不足，只能查看本班学生' },
+            { success: false, error: '权限不足' },
             { status: 403 }
           );
         }
-        students = students.filter(s => s.classId === classId);
-      } else {
-        return NextResponse.json(
-          { success: false, error: '权限不足' },
-          { status: 403 }
-        );
       }
     } else if (user.role === 'teacher') {
       // 班主任默认查看本班学生

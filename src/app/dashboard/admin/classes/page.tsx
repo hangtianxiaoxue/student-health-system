@@ -190,9 +190,10 @@ export default function AdminClassesPage() {
     try {
       if (editingClass) {
         // 更新班级
+        const { id, ...classData } = formData;
         const response = await apiPut('/api/classes', {
           id: editingClass.id,
-          ...formData,
+          ...classData,
         });
         const data = await response.json();
         
@@ -392,9 +393,10 @@ export default function AdminClassesPage() {
 
       if (editingStudent) {
         // 更新学生
+        const { id, ...studentDataWithoutId } = studentData;
         const response = await apiPut('/api/students', {
           id: editingStudent.id,
-          ...studentData,
+          ...studentDataWithoutId,
         });
         const data = await response.json();
         

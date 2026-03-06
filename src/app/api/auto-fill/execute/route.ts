@@ -18,7 +18,7 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { records } = body;  // 接收记录列表
+    const { records, forceOverwrite = false } = body;  // 新增：forceOverwrite参数
 
     if (!records || !Array.isArray(records) || records.length === 0) {
       return NextResponse.json(
@@ -58,16 +58,18 @@ export async function POST(request: NextRequest) {
         });
 
         if (existingRecord) {
-          // 关键逻辑：只覆盖自动填充的记录（isAutoFill=true）
-          // 跳过手动填写的记录（isAutoFill=false）
-          if (existingRecord.isAutoFill) {
-            // 更新自动填充的记录
+          // 关键逻辑：
+          // 1. forceOverwrite=true: 强制覆盖所有记录（包括手动填写的）
+          // 2. forceOverwrite=false: 只覆盖自动填充的记录（isAutoFill=true）
+          //    跳过手动填写的记录（isAutoFill=false）
+          if (forceOverwrite || existingRecord.isAutoFill) {
+            // 更新记录
             await healthRecordManager.updateHealthRecord(existingRecord.id, {
               healthStatus,
               disposition: disposition || '正常',
               symptoms,
               checkedBy: user.id,
-              isAutoFill: true,  // 保持自动填充标记
+              isAutoFill: true,  // 标记为自动填充
             });
             updatedCount++;
           } else {
