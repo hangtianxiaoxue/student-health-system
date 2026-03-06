@@ -14,6 +14,9 @@ let eveningTask: cron.ScheduledTask | null = null;
 // 是否已初始化
 let initialized = false;
 
+// 初始化锁，防止重复初始化
+let initializing = false;
+
 /**
  * 执行自动填充逻辑
  */
@@ -185,30 +188,48 @@ async function executeAutoFill(checkType: 'morning' | 'noon' | 'evening') {
  * 初始化定时任务
  */
 export async function initializeScheduler() {
+  console.log('[Scheduler] initializeScheduler called, initialized:', initialized);
+
   if (initialized) {
-    console.log('定时任务已初始化');
+    console.log('[Scheduler] 定时任务已初始化，跳过');
     return;
   }
 
-  console.log('初始化定时任务管理器...');
+  if (initializing) {
+    console.log('[Scheduler] 定时任务正在初始化中，跳过');
+    return;
+  }
 
-  // 晨检任务 - 每分钟检查一次是否需要执行
-  morningTask = cron.schedule('* * * * *', async () => {
-    await executeAutoFill('morning');
-  });
+  initializing = true;
+  console.log('[Scheduler] 开始初始化定时任务管理器...');
 
-  // 午检任务 - 每分钟检查一次是否需要执行
-  noonTask = cron.schedule('* * * * *', async () => {
-    await executeAutoFill('noon');
-  });
+  try {
+    // 晨检任务 - 每分钟检查一次是否需要执行
+    morningTask = cron.schedule('* * * * *', async () => {
+      await executeAutoFill('morning');
+    });
+    console.log('[Scheduler] 晨检任务已启动');
 
-  // 晚检任务 - 每分钟检查一次是否需要执行
-  eveningTask = cron.schedule('* * * * *', async () => {
-    await executeAutoFill('evening');
-  });
+    // 午检任务 - 每分钟检查一次是否需要执行
+    noonTask = cron.schedule('* * * * *', async () => {
+      await executeAutoFill('noon');
+    });
+    console.log('[Scheduler] 午检任务已启动');
 
-  initialized = true;
-  console.log('定时任务管理器初始化完成');
+    // 晚检任务 - 每分钟检查一次是否需要执行
+    eveningTask = cron.schedule('* * * * *', async () => {
+      await executeAutoFill('evening');
+    });
+    console.log('[Scheduler] 晚检任务已启动');
+
+    initialized = true;
+    console.log('[Scheduler] ✓ 定时任务管理器初始化完成');
+  } catch (error) {
+    console.error('[Scheduler] ✗ 定时任务初始化失败:', error);
+    throw error;
+  } finally {
+    initializing = false;
+  }
 }
 
 /**

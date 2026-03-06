@@ -30,7 +30,7 @@ echo "✓ Service PID: ${NEXT_PID}"
 # 初始化服务（定时任务）
 echo "Initializing service tasks..."
 sleep 2
-INIT_RESULT=$(curl -s http://localhost:${DEPLOY_RUN_PORT}/api/scheduler/init || echo "FAILED")
+INIT_RESULT=$(curl -s "http://localhost:${DEPLOY_RUN_PORT}/api/scheduler/init?internal=true" || echo "FAILED")
 
 if echo "$INIT_RESULT" | grep -q '"success":true'; then
     echo "✓ Service initialization completed"
