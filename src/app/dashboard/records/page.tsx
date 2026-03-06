@@ -53,6 +53,8 @@ export default function HealthRecordsPage() {
   const [classes, setClasses] = useState<any[]>([]);
   const [showEditDialog, setShowEditDialog] = useState(false);
   const [editingRecord, setEditingRecord] = useState<any>(null);
+  const [debugData, setDebugData] = useState<any>(null);
+  const [showDebugDialog, setShowDebugDialog] = useState(false);
   const { toast } = useToast();
 
   useEffect(() => {
@@ -265,6 +267,33 @@ export default function HealthRecordsPage() {
       toast({
         variant: 'destructive',
         title: '保存失败',
+        description: '请稍后重试',
+      });
+    }
+  };
+
+  // 调试函数：查看数据库记录
+  const loadDebugData = async () => {
+    try {
+      const dateStr = format(selectedDate, 'yyyy-MM-dd');
+      const response = await apiGet(`/api/debug/health-records?date=${dateStr}`);
+      const result = await response.json();
+
+      if (result.success) {
+        setDebugData(result);
+        setShowDebugDialog(true);
+      } else {
+        toast({
+          variant: 'destructive',
+          title: '获取调试信息失败',
+          description: result.error,
+        });
+      }
+    } catch (error) {
+      console.error('Failed to load debug data:', error);
+      toast({
+        variant: 'destructive',
+        title: '获取调试信息失败',
         description: '请稍后重试',
       });
     }
@@ -521,10 +550,15 @@ export default function HealthRecordsPage() {
             {/* 导出按钮 */}
             <div className="space-y-2">
               <Label>&nbsp;</Label>
-              <Button onClick={exportRecords} className="w-full">
-                <Download className="h-4 w-4 mr-2" />
-                导出记录
-              </Button>
+              <div className="flex gap-2">
+                <Button onClick={exportRecords} variant="default" className="flex-1">
+                  <Download className="h-4 w-4 mr-2" />
+                  导出
+                </Button>
+                <Button onClick={loadDebugData} variant="outline" className="flex-1">
+                  调试
+                </Button>
+              </div>
             </div>
           </div>
         </CardContent>
@@ -645,6 +679,80 @@ export default function HealthRecordsPage() {
                 保存
               </Button>
             </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* 调试对话框 */}
+      <Dialog open={showDebugDialog} onOpenChange={setShowDebugDialog}>
+        <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>数据库记录调试信息</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            {debugData && (
+              <>
+                <div className="space-y-2">
+                  <h3 className="font-semibold">统计信息</h3>
+                  <div className="grid grid-cols-2 gap-2 text-sm">
+                    <div>总记录数: {debugData.stats.totalRecords}</div>
+                    <div>过滤后记录数: {debugData.stats.filteredRecords}</div>
+                    <div>有记录的学生数: {debugData.stats.studentsWithRecords}</div>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2 text-sm">
+                    <div>晨检: {debugData.stats.recordsByCheckType.morning}</div>
+                    <div>午检: {debugData.stats.recordsByCheckType.noon}</div>
+                    <div>晚检: {debugData.stats.recordsByCheckType.evening}</div>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2 text-sm">
+                    <div>正常: {debugData.stats.recordsByStatus.normal}</div>
+                    <div>异常: {debugData.stats.recordsByStatus.abnormal}</div>
+                    <div>事假: {debugData.stats.recordsByStatus.leave}</div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 text-sm">
+                    <div>自动填充: {debugData.stats.recordsByAutoFill.auto}</div>
+                    <div>手动填充: {debugData.stats.recordsByAutoFill.manual}</div>
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <h3 className="font-semibold">记录列表（按学生分组）</h3>
+                  <div className="border rounded-md p-4 max-h-96 overflow-y-auto">
+                    {debugData.recordsByStudent.map((item: any) => (
+                      <div key={item.studentId} className="mb-4 pb-4 border-b last:border-0">
+                        <div className="font-semibold mb-2">
+                          {item.studentName} (ID: {item.studentId})
+                        </div>
+                        <div className="space-y-1 text-sm">
+                          {item.records.map((record: any) => (
+                            <div key={record.id} className="flex gap-2 items-center bg-gray-50 p-2 rounded">
+                              <span className="font-mono text-xs bg-blue-100 px-2 py-1 rounded">
+                                {record.checkType}
+                              </span>
+                              <span className={`font-medium ${
+                                record.healthStatus === 'normal' ? 'text-green-600' :
+                                record.healthStatus === 'abnormal' ? 'text-red-600' :
+                                'text-blue-600'
+                              }`}>
+                                {record.healthStatus === 'normal' ? '正常' :
+                                 record.healthStatus === 'abnormal' ? '异常' :
+                                 '事假'}
+                              </span>
+                              <span className="text-xs text-gray-500">
+                                {record.recordDateStr} ({record.isAutoFill ? '自动' : '手动'})
+                              </span>
+                            </div>
+                          ))}
+                          {item.records.length === 0 && (
+                            <div className="text-gray-500 text-sm">无记录</div>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </>
+            )}
           </div>
         </DialogContent>
       </Dialog>
