@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -8,10 +8,44 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Wifi, Database, Clock, RefreshCw } from 'lucide-react';
 
+const STORAGE_KEY = 'offline-sync-settings';
+
+interface SyncSettings {
+  autoSync: boolean;
+  syncInterval: number;
+  dataRetentionDays: number;
+}
+
 export default function OfflinePage() {
+  // 从 localStorage 加载设置
   const [autoSync, setAutoSync] = useState(false);
   const [syncInterval, setSyncInterval] = useState(5);
   const [dataRetentionDays, setDataRetentionDays] = useState(365);
+
+  // 初始化时从 localStorage 加载设置
+  useEffect(() => {
+    const savedSettings = localStorage.getItem(STORAGE_KEY);
+    if (savedSettings) {
+      try {
+        const settings: SyncSettings = JSON.parse(savedSettings);
+        setAutoSync(settings.autoSync);
+        setSyncInterval(settings.syncInterval);
+        setDataRetentionDays(settings.dataRetentionDays);
+      } catch (error) {
+        console.error('Failed to load sync settings:', error);
+      }
+    }
+  }, []);
+
+  // 设置变化时保存到 localStorage
+  useEffect(() => {
+    const settings: SyncSettings = {
+      autoSync,
+      syncInterval,
+      dataRetentionDays,
+    };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+  }, [autoSync, syncInterval, dataRetentionDays]);
 
   return (
     <div className="space-y-6">

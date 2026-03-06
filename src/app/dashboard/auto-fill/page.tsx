@@ -42,6 +42,7 @@ export default function AutoFillPage() {
   const [classes, setClasses] = useState<Array<{ id: string; name: string; studentCount?: number }>>([]);
   const [triggering, setTriggering] = useState(false);
   const [ruleStudentCounts, setRuleStudentCounts] = useState<Record<string, number>>({});
+  const [loadingStudentCounts, setLoadingStudentCounts] = useState(false);
   const [triggerDate, setTriggerDate] = useState<Date>(new Date());  // 触发填充的日期
 
   // 获取规则的日期范围
@@ -69,30 +70,58 @@ export default function AutoFillPage() {
   // 加载规则的学生数量
   useEffect(() => {
     const loadRuleStudentCounts = async () => {
-      const counts: Record<string, number> = {};
-      for (const rule of rules) {
-        if (rule.id && rule.classIds.length > 0) {
+      if (rules.length === 0) {
+        setRuleStudentCounts({});
+        return;
+      }
+
+      setLoadingStudentCounts(true);
+
+      try {
+        const counts: Record<string, number> = {};
+
+        // 并行加载所有规则的学生数量
+        const promises = rules.map(async (rule) => {
+          if (!rule.id || rule.classIds.length === 0) {
+            return { ruleId: rule.id, count: 0 };
+          }
+
           try {
-            let total = 0;
-            // 为每个班级获取学生数量
-            for (const classId of rule.classIds) {
+            // 并行加载所有班级的学生数量
+            const classPromises = rule.classIds.map(async (classId) => {
               const response = await fetch(`/api/students?classId=${classId}&skipPermissionCheck=true`);
               const data = await response.json();
-              if (data.success) {
-                total += data.data.length;
-              }
-            }
-            counts[rule.id] = total;
+              return data.success ? data.data.length : 0;
+            });
+
+            const classCounts = await Promise.all(classPromises);
+            const total = classCounts.reduce((sum, count) => sum + count, 0);
+
+            return { ruleId: rule.id, count: total };
           } catch (error) {
-            counts[rule.id] = 0;
+            console.error(`Failed to load student count for rule ${rule.id}:`, error);
+            return { ruleId: rule.id, count: 0 };
           }
-        }
+        });
+
+        const results = await Promise.all(promises);
+
+        // 更新状态
+        results.forEach(({ ruleId, count }) => {
+          if (ruleId) {
+            counts[ruleId] = count;
+          }
+        });
+
+        setRuleStudentCounts(counts);
+      } catch (error) {
+        console.error('Failed to load rule student counts:', error);
+      } finally {
+        setLoadingStudentCounts(false);
       }
-      setRuleStudentCounts(counts);
     };
-    if (rules.length > 0) {
-      loadRuleStudentCounts();
-    }
+
+    loadRuleStudentCounts();
   }, [rules]);
 
   const loadClasses = async () => {
@@ -597,12 +626,12 @@ export default function AutoFillPage() {
                     <div className="flex-1">
                       <h3 className="font-semibold">{rule.name}</h3>
                       <p className="text-sm text-muted-foreground">
-                        {rule.year}年 · {rule.classIds.length}个班级 · {rule.dates.length}天 · 约 {ruleStudentCounts[rule.id!] || 0}名学生
+                        {rule.year}年 · {rule.classIds.length}个班级 · {rule.dates.length}天 · 约 {loadingStudentCounts ? '加载中...' : (ruleStudentCounts[rule.id!] || 0)}名学生
                       </p>
                       <p className="text-xs text-muted-foreground mt-1">
                         日期范围：{getRuleDateRange(rule.dates).start} 至 {getRuleDateRange(rule.dates).end}
                       </p>
-                      {(ruleStudentCounts[rule.id!] || 0) === 0 && rule.classIds.length > 0 && (
+                      {!loadingStudentCounts && (ruleStudentCounts[rule.id!] || 0) === 0 && rule.classIds.length > 0 && (
                         <p className="text-xs text-yellow-600 mt-1">
                           ⚠️ 该规则关联的班级没有学生
                         </p>

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { healthRecordManager, studentManager, classManager } from '@/storage/database';
 import { getSession } from '@/lib/session';
+import { format } from 'date-fns';
 import * as XLSX from 'xlsx';
 
 export async function GET(request: NextRequest) {
@@ -39,11 +40,13 @@ export async function GET(request: NextRequest) {
       students = await studentManager.getStudents({ limit: 100000 });
     }
 
-    // 获取健康记录
-    const records = await healthRecordManager.getHealthRecords({
-      filters: {
-        date,
-      },
+    // 获取健康记录 - 使用字符串日期过滤以确保一致性
+    const allRecords = await healthRecordManager.getHealthRecords({ limit: 100000 });
+
+    // 过滤记录 - 使用 format 函数确保时区一致性（与前端页面一致）
+    const records = allRecords.filter(r => {
+      const recordDate = format(new Date(r.date), 'yyyy-MM-dd');
+      return recordDate === dateStr;
     });
 
     // 构建记录映射：studentId -> checkType -> record
