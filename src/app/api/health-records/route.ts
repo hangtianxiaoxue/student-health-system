@@ -127,6 +127,31 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // 检查是否已存在相同date、studentId和checkType的记录
+    const existingRecords = await healthRecordManager.getHealthRecords({
+      filters: {
+        studentId,
+        date: new Date(date),
+        checkType,
+      },
+      limit: 1,
+    });
+
+    if (existingRecords.length > 0) {
+      // 如果记录已存在，更新该记录
+      const existingRecord = existingRecords[0];
+      const updatedRecord = await healthRecordManager.updateHealthRecord(existingRecord.id, {
+        healthStatus,
+        symptoms,
+        disposition,
+        checkedBy: user.id,
+        isAutoFill: false,  // 标记为手动修改的记录
+      });
+
+      return NextResponse.json({ success: true, data: updatedRecord });
+    }
+
+    // 如果记录不存在，创建新记录
     const record = await healthRecordManager.createHealthRecord({
       studentId,
       date: new Date(date),
