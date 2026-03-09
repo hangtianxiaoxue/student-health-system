@@ -63,21 +63,29 @@ export async function GET(request: NextRequest) {
     });
 
     console.log('Overview API - Today records:', allRecords.length);
+    
+    // 6.5 过滤出属于当前学生的记录（防止历史学生记录影响计算）
+    const currentStudentIds = new Set(allStudents.map(s => s.id));
+    const todayRecords = allRecords.filter(r => currentStudentIds.has(r.studentId));
+    
+    console.log('Overview API - Filtered today records (current students only):', todayRecords.length);
+    console.log('Overview API - Total students:', totalStudents);
 
     // 7. 统计今日异常数
-    const todayAbnormal = allRecords.filter(
+    const todayAbnormal = todayRecords.filter(
       r => r.healthStatus === 'abnormal'
     ).length;
 
     // 7.5 统计今日事假数
-    const todayLeave = allRecords.filter(
+    const todayLeave = todayRecords.filter(
       r => r.healthStatus === 'leave'
     ).length;
 
     // 8. 计算完成率（每人每天可能有3条记录：晨检、午检、晚检）
-    const totalRecords = allRecords.length;
-    const completionRate = totalStudents > 0
-      ? Math.round((totalRecords / (totalStudents * 3)) * 100)
+    const totalRecords = todayRecords.length;
+    const expectedRecords = totalStudents * 3;
+    const completionRate = totalStudents > 0 && expectedRecords > 0
+      ? Math.min(100, Math.round((totalRecords / expectedRecords) * 100))
       : 0;
 
     // 9. 提取班主任信息（从学生表中，按班级分组）
@@ -117,8 +125,8 @@ export async function GET(request: NextRequest) {
         .filter(s => s.classId === teacher.classId)
         .map(s => s.id);
 
-      // 查询该班级今日记录
-      const classRecords = allRecords.filter(r =>
+      // 查询该班级今日记录（使用过滤后的todayRecords）
+      const classRecords = todayRecords.filter(r =>
         classStudentIds.includes(r.studentId)
       );
 
@@ -134,7 +142,7 @@ export async function GET(request: NextRequest) {
 
       // 计算完成率
       const classCompletionRate = teacher.studentCount > 0
-        ? Math.round((classRecords.length / (teacher.studentCount * 3)) * 100)
+        ? Math.min(100, Math.round((classRecords.length / (teacher.studentCount * 3)) * 100))
         : 0;
 
       return {
