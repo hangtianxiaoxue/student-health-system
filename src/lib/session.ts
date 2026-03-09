@@ -13,7 +13,7 @@ export interface SessionUser {
 }
 
 const SESSION_COOKIE_NAME = 'session';
-const SESSION_MAX_AGE = 60 * 60 * 24; // 24小时
+const SESSION_MAX_AGE = 60 * 60 * 24 * 30; // 30天
 
 export async function createSession(user: SessionUser): Promise<void> {
   const sessionData = JSON.stringify(user);
