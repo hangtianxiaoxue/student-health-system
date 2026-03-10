@@ -97,7 +97,7 @@ export default function OverviewPage() {
     };
   }, [user]);
 
-  // 定时刷新数据（优化：每5分钟刷新一次，只在页面可见且网络正常时）
+  // 定时刷新数据（优化：每30分钟刷新一次，减少网络请求频率，降低Session损坏概率）
   useEffect(() => {
     if (!user || !isOnline) {
       return; // 用户未登录或网络断开时不启动定时器
@@ -107,7 +107,7 @@ export default function OverviewPage() {
       if (!document.hidden && isOnline) {
         loadOverviewData();
       }
-    }, 300000); // 300秒 = 5分钟
+    }, 1800000); // 1800秒 = 30分钟
 
     return () => clearInterval(interval);
   }, [user, isOnline]);
@@ -121,14 +121,14 @@ export default function OverviewPage() {
 
     // 检查错误次数，如果连续失败3次以上，暂停自动刷新
     if (errorCount >= 3) {
-      console.warn(`连续失败${errorCount}次，暂停自动刷新${300000}ms`);
+      console.warn(`连续失败${errorCount}次，暂停自动刷新${1800000}ms`);
       setTimeout(() => {
         setErrorCount(0);
         setRetryCount(0);
         if (user && isOnline && !document.hidden) {
           loadOverviewData();
         }
-      }, 300000);
+      }, 1800000);
       return;
     }
 
@@ -293,10 +293,13 @@ export default function OverviewPage() {
             </div>
           )}
         </div>
-        <Button onClick={loadOverviewData} variant="outline" size="sm" disabled={!isOnline}>
-          <RefreshCw className={`h-4 w-4 mr-2 ${loading ? 'animate-spin' : ''}`} />
-          刷新
-        </Button>
+        <div className="flex items-center gap-2">
+          <p className="text-xs text-muted-foreground mr-2">自动刷新：30分钟</p>
+          <Button onClick={loadOverviewData} variant="outline" size="sm" disabled={!isOnline}>
+            <RefreshCw className={`h-4 w-4 mr-2 ${loading ? 'animate-spin' : ''}`} />
+            刷新
+          </Button>
+        </div>
       </div>
 
       {/* 网络断开提示 */}
