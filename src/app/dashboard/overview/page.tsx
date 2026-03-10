@@ -49,23 +49,12 @@ export default function OverviewPage() {
     // 只在用户已登录时加载数据
     if (user) {
       loadOverviewData();
-      // 初始化定时任务管理器
-      initializeScheduler();
+      // 不再每次都初始化scheduler，避免重复初始化
+      // scheduler应该由系统启动时初始化一次即可
     }
   }, [user]);
 
-  // 初始化定时任务管理器
-  const initializeScheduler = async () => {
-    try {
-      const response = await fetch('/api/scheduler/init', {
-        method: 'POST',
-        credentials: 'include',
-      });
-      // 不需要处理响应，静默初始化即可
-    } catch (error) {
-      console.error('Failed to initialize scheduler:', error);
-    }
-  };
+  // 移除initializeScheduler调用，避免频繁初始化定时任务
 
   // 当页面获得焦点时自动刷新（从其他页面切换回来时）
   useEffect(() => {

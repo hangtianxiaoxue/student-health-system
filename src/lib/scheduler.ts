@@ -174,9 +174,30 @@ async function executeAutoFill(checkType: 'morning' | 'noon' | 'evening') {
     const todayStr = today.toISOString().split('T')[0];
     const currentHour = today.getHours();
     const currentMinute = today.getMinutes();
+    const currentDayOfWeek = today.getDay(); // 0=周日, 1=周一, ..., 6=周六
 
-    console.log(`[${new Date().toISOString()}] ${checkType} 自动填充 - 当前时间: ${currentHour}:${currentMinute}, 日期: ${todayStr}`);
+    console.log(`[${new Date().toISOString()}] ${checkType} 自动填充 - 当前时间: ${currentHour}:${currentMinute}, 日期: ${todayStr}, 星期${currentDayOfWeek}`);
     console.log(`[${new Date().toISOString()}] ${checkType} 自动填充 - 启用规则数量: ${activeRules.length}`);
+
+    // 快速检查：如果现在是工作时间外，跳过
+    // 晨检：7:00-9:00, 午检：11:00-13:00, 晚检：15:00-17:00
+    let isWorkTime = false;
+    switch (checkType) {
+      case 'morning':
+        isWorkTime = currentHour >= 7 && currentHour <= 9;
+        break;
+      case 'noon':
+        isWorkTime = currentHour >= 11 && currentHour <= 13;
+        break;
+      case 'evening':
+        isWorkTime = currentHour >= 15 && currentHour <= 17;
+        break;
+    }
+
+    if (!isWorkTime) {
+      console.log(`[${new Date().toISOString()}] ${checkType} 不在工作时间范围内，跳过检查`);
+      return;
+    }
 
     let totalProcessed = 0;
     let totalSuccess = 0;
@@ -190,15 +211,14 @@ async function executeAutoFill(checkType: 'morning' | 'noon' | 'evening') {
         continue;
       }
 
-      // 检查今天是否在规则定义的日期范围内
+      // 快速检查：检查今天是否在规则定义的日期范围内
       const ruleDates = (rule.dates as string[]).map(d => {
         const date = new Date(d);
         return date.toISOString().split('T')[0];
       });
 
       if (!ruleDates.includes(todayStr)) {
-        console.log(`[${new Date().toISOString()}] 规则 "${rule.name}" 日期不匹配: 今天=${todayStr}, 规则日期=[${ruleDates.slice(0, 5).join(', ')}...]`);
-        continue;
+        continue; // 不输出日志，减少日志输出
       }
 
       // 获取规则指定的时间
@@ -217,6 +237,11 @@ async function executeAutoFill(checkType: 'morning' | 'noon' | 'evening') {
 
       // 获取班级ID列表（类型断言）
       const classIds = rule.classIds as string[];
+      
+      // 如果没有指定班级，跳过
+      if (!classIds || classIds.length === 0) {
+        continue;
+      }
 
       // 检查当前时间是否在规则时间的容差范围内
       const [ruleHour, ruleMinute] = ruleTime.split(':').map(Number);
@@ -224,12 +249,11 @@ async function executeAutoFill(checkType: 'morning' | 'noon' | 'evening') {
       const currentTimeInMinutes = currentHour * 60 + currentMinute;
       const timeDiff = Math.abs(currentTimeInMinutes - ruleTimeInMinutes);
 
-      console.log(`[${new Date().toISOString()}] 规则 "${rule.name}" 时间检查: 规则时间=${ruleTime}, 当前时间=${currentHour}:${currentMinute}, 时间差=${timeDiff}分钟`);
-
       if (timeDiff > TIME_TOLERANCE_MINUTES) {
-        console.log(`[${new Date().toISOString()}] 规则 "${rule.name}" 时间不在容差范围内（${TIME_TOLERANCE_MINUTES}分钟），跳过`);
-        continue;
+        continue; // 不在容差范围内，跳过
       }
+
+      console.log(`[${new Date().toISOString()}] 规则 "${rule.name}" 开始执行 ${checkType} 自动填充...`);
 
       // 执行自动填充
       const result = await executeAutoFillForDate(checkType, today, rule, doctorUser, classIds);
@@ -238,7 +262,9 @@ async function executeAutoFill(checkType: 'morning' | 'noon' | 'evening') {
       totalSkipped += result.skipped;
     }
 
-    console.log(`[${new Date().toISOString()}] ${checkType} 自动填充完成: 总处理 ${totalProcessed} 条, 成功 ${totalSuccess} 条, 跳过 ${totalSkipped} 条`);
+    if (totalProcessed > 0) {
+      console.log(`[${new Date().toISOString()}] ${checkType} 自动填充完成: 总处理 ${totalProcessed} 条, 成功 ${totalSuccess} 条, 跳过 ${totalSkipped} 条`);
+    }
   } catch (error) {
     console.error(`[${new Date().toISOString()}] ${checkType} 自动填充执行错误:`, error);
   }
@@ -342,23 +368,23 @@ export async function initializeScheduler() {
   console.log('[Scheduler] 开始初始化定时任务管理器...');
 
   try {
-    // 晨检任务 - 每分钟检查一次是否需要执行
-    morningTask = cron.schedule('* * * * *', async () => {
+    // 晨检任务 - 每5分钟检查一次是否需要执行（降低频率，避免过度消耗资源）
+    morningTask = cron.schedule('*/5 * * * *', async () => {
       await executeAutoFill('morning');
     });
-    console.log('[Scheduler] 晨检任务已启动（容差±30分钟）');
+    console.log('[Scheduler] 晨检任务已启动（每5分钟检查一次，容差±30分钟）');
 
-    // 午检任务 - 每分钟检查一次是否需要执行
-    noonTask = cron.schedule('* * * * *', async () => {
+    // 午检任务 - 每5分钟检查一次是否需要执行
+    noonTask = cron.schedule('*/5 * * * *', async () => {
       await executeAutoFill('noon');
     });
-    console.log('[Scheduler] 午检任务已启动（容差±30分钟）');
+    console.log('[Scheduler] 午检任务已启动（每5分钟检查一次，容差±30分钟）');
 
-    // 晚检任务 - 每分钟检查一次是否需要执行
-    eveningTask = cron.schedule('* * * * *', async () => {
+    // 晚检任务 - 每5分钟检查一次是否需要执行
+    eveningTask = cron.schedule('*/5 * * * *', async () => {
       await executeAutoFill('evening');
     });
-    console.log('[Scheduler] 晚检任务已启动（容差±30分钟）');
+    console.log('[Scheduler] 晚检任务已启动（每5分钟检查一次，容差±30分钟）');
 
     // 补执行任务 - 每小时执行一次，检查并补执行过去7天内未执行的任务
     catchUpTask = cron.schedule('0 * * * *', async () => {
