@@ -20,6 +20,10 @@ import { useAppStore } from '@/store/app';
 export default function OverviewPage() {
   const user = useAppStore((state) => state.user);
   const [loading, setLoading] = useState(true);
+  const [isOnline, setIsOnline] = useState(true);
+  const [errorCount, setErrorCount] = useState(0);
+  const [retryCount, setRetryCount] = useState(0);
+  
   const [stats, setStats] = useState({
     totalStudents: 0,
     todayAbnormal: 0,
@@ -66,42 +70,138 @@ export default function OverviewPage() {
   // 当页面获得焦点时自动刷新（从其他页面切换回来时）
   useEffect(() => {
     const handleVisibilityChange = () => {
-      if (!document.hidden) {
+      if (!document.hidden && user && isOnline) {
         loadOverviewData();
       }
     };
 
     document.addEventListener('visibilitychange', handleVisibilityChange);
     return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
-  }, []);
+  }, [user, isOnline]);
 
-  // 定时刷新数据（每分钟刷新一次）
+  // 网络连接检测
   useEffect(() => {
+    const handleOnline = () => {
+      setIsOnline(true);
+      console.log('网络已连接');
+      // 网络恢复时自动刷新
+      if (user) {
+        loadOverviewData();
+      }
+    };
+
+    const handleOffline = () => {
+      setIsOnline(false);
+      console.log('网络已断开');
+    };
+
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+
+    // 初始化网络状态
+    setIsOnline(navigator.onLine);
+
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, [user]);
+
+  // 定时刷新数据（优化：每5分钟刷新一次，只在页面可见且网络正常时）
+  useEffect(() => {
+    if (!user || !isOnline) {
+      return; // 用户未登录或网络断开时不启动定时器
+    }
+
     const interval = setInterval(() => {
-      loadOverviewData();
-    }, 60000); // 60秒 = 1分钟
+      if (!document.hidden && isOnline) {
+        loadOverviewData();
+      }
+    }, 300000); // 300秒 = 5分钟
 
     return () => clearInterval(interval);
-  }, []);
+  }, [user, isOnline]);
 
   const loadOverviewData = async () => {
+    // 检查网络连接
+    if (!navigator.onLine) {
+      console.warn('网络已断开，跳过数据加载');
+      return;
+    }
+
+    // 检查错误次数，如果连续失败3次以上，暂停自动刷新
+    if (errorCount >= 3) {
+      console.warn(`连续失败${errorCount}次，暂停自动刷新${300000}ms`);
+      setTimeout(() => {
+        setErrorCount(0);
+        setRetryCount(0);
+        if (user && isOnline && !document.hidden) {
+          loadOverviewData();
+        }
+      }, 300000);
+      return;
+    }
+
     try {
       setLoading(true);
       const response = await apiGet('/api/overview');
+      
+      // 检查响应状态
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+      }
+
       const data = await response.json();
 
       if (data.success) {
         setStats(data.data.stats);
         setTeachers(data.data.teachers);
+        // 成功加载后重置错误计数
+        setErrorCount(0);
+        setRetryCount(0);
       } else {
         const errorMsg = data.error || '未知错误（服务器未返回错误信息）';
         console.error('Failed to load overview data:', errorMsg, 'Full response:', data);
-        alert(`加载概览数据失败: ${errorMsg}\n\n可能原因:\n1. 未登录或登录已过期\n2. 浏览器禁用了Cookie\n3. Session未正确设置\n\n建议: 刷新页面重新登录`);
+        
+        // 增加错误计数
+        setErrorCount(prev => prev + 1);
+        
+        // 如果是401错误（未登录），不显示警告（让DashboardPage处理重定向）
+        if (response.status === 401) {
+          console.warn('未登录或登录已过期');
+          return;
+        }
+        
+        // 其他错误显示警告
+        if (errorCount < 2) {
+          alert(`加载概览数据失败: ${errorMsg}\n\n可能原因:\n1. 未登录或登录已过期\n2. 浏览器禁用了Cookie\n3. Session未正确设置\n\n建议: 刷新页面重新登录`);
+        }
       }
     } catch (error) {
       console.error('Failed to load overview data:', error);
       const errorMsg = error instanceof Error ? error.message : '未知错误';
-      alert(`加载概览数据失败: 网络错误\n\n${errorMsg}\n\n建议: 检查网络连接后刷新页面`);
+      
+      // 增加错误计数
+      setErrorCount(prev => prev + 1);
+      
+      // 如果是网络错误，显示警告
+      if (errorMsg.includes('fetch') || errorMsg.includes('network')) {
+        console.warn('网络错误，将自动重试');
+        // 自动重试（最多3次）
+        if (retryCount < 3) {
+          setRetryCount(prev => prev + 1);
+          setTimeout(() => {
+            if (user && isOnline && !document.hidden) {
+              loadOverviewData();
+            }
+          }, 2000); // 2秒后重试
+        }
+      } else {
+        // 其他错误显示警告
+        if (errorCount < 2) {
+          alert(`加载概览数据失败: 网络错误\n\n${errorMsg}\n\n建议: 检查网络连接后刷新页面`);
+        }
+      }
     } finally {
       setLoading(false);
     }
@@ -119,12 +219,45 @@ export default function OverviewPage() {
     <div className="space-y-6">
       {/* 页面标题和刷新按钮 */}
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">系统概览</h1>
-        <Button onClick={loadOverviewData} variant="outline" size="sm">
+        <div className="flex items-center gap-3">
+          <h1 className="text-2xl font-bold">系统概览</h1>
+          {/* 网络状态指示器 */}
+          <div className={`flex items-center gap-2 px-3 py-1 rounded-full text-sm ${
+            isOnline 
+              ? 'bg-green-100 text-green-700' 
+              : 'bg-red-100 text-red-700'
+          }`}>
+            <div className={`w-2 h-2 rounded-full ${
+              isOnline ? 'bg-green-600' : 'bg-red-600'
+            }`} />
+            <span>{isOnline ? '网络正常' : '网络断开'}</span>
+          </div>
+          {/* 错误计数指示器 */}
+          {errorCount > 0 && (
+            <div className="flex items-center gap-2 px-3 py-1 rounded-full text-sm bg-yellow-100 text-yellow-700">
+              <AlertTriangle className="h-4 w-4" />
+              <span>连接异常 ({errorCount}次)</span>
+            </div>
+          )}
+        </div>
+        <Button onClick={loadOverviewData} variant="outline" size="sm" disabled={!isOnline}>
           <RefreshCw className={`h-4 w-4 mr-2 ${loading ? 'animate-spin' : ''}`} />
           刷新
         </Button>
       </div>
+
+      {/* 网络断开提示 */}
+      {!isOnline && (
+        <div className="bg-red-50 border border-red-200 rounded-lg p-4">
+          <div className="flex items-center gap-3">
+            <AlertTriangle className="h-5 w-5 text-red-600" />
+            <div>
+              <p className="font-medium text-red-900">网络已断开</p>
+              <p className="text-sm text-red-700">请检查网络连接，网络恢复后将自动刷新数据</p>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* 统计卡片 */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
