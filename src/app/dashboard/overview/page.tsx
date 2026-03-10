@@ -15,8 +15,10 @@ import {
   RefreshCw
 } from 'lucide-react';
 import { apiGet } from '@/lib/api';
+import { useAppStore } from '@/store/app';
 
 export default function OverviewPage() {
+  const user = useAppStore((state) => state.user);
   const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState({
     totalStudents: 0,
