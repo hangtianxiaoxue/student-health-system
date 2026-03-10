@@ -40,10 +40,13 @@ export default function OverviewPage() {
   }>>([]);
 
   useEffect(() => {
-    loadOverviewData();
-    // 初始化定时任务管理器
-    initializeScheduler();
-  }, []);
+    // 只在用户已登录时加载数据
+    if (user) {
+      loadOverviewData();
+      // 初始化定时任务管理器
+      initializeScheduler();
+    }
+  }, [user]);
 
   // 初始化定时任务管理器
   const initializeScheduler = async () => {
