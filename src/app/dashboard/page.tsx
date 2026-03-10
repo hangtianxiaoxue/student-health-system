@@ -16,7 +16,7 @@ import AdminUsersPage from './admin/users/page';
 import AdminClassesPage from './admin/classes/page';
 import StudentManagePage from './students/page';
 import ProfilePage from './profile/page';
-import { useAppStore } from '@/store/app';
+import { useAppStore, logout } from '@/store/app';
 
 export default function DashboardPage() {
   const [activeTab, setActiveTab] = useState('overview');
@@ -31,10 +31,40 @@ export default function DashboardPage() {
   }, [user]);
 
   useEffect(() => {
-    if (!user) {
-      router.push('/login');
-    }
-  }, [user, router]);
+    const checkSession = async () => {
+      if (!user) {
+        router.push('/login');
+        return;
+      }
+
+      try {
+        // 检查session是否仍然有效
+        const response = await fetch('/api/session/check', {
+          credentials: 'include',
+        });
+
+        if (!response.ok) {
+          console.warn('Session已过期，需要重新登录');
+          logout();
+          router.push('/login');
+          return;
+        }
+
+        const data = await response.json();
+
+        if (!data.success || data.needRelogin) {
+          console.warn('Session已过期或无效，需要重新登录');
+          logout();
+          router.push('/login');
+        }
+      } catch (error) {
+        console.warn('Session检查失败，继续使用当前用户:', error);
+        // 网络错误时，不强制登出，允许用户继续使用
+      }
+    };
+
+    checkSession();
+  }, [user, router, logout]);
 
   const renderContent = () => {
     switch (activeTab) {

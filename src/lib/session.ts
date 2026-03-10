@@ -54,7 +54,9 @@ export async function getSession(request?: NextRequest): Promise<SessionUser | n
     console.log('getSession - User:', user.username, user.role);
     return user;
   } catch (error) {
-    console.error('Failed to parse session:', error);
+    // Session解析失败，可能是因为session已损坏或过期
+    // 使用warn而不是error，避免在控制台显示红色错误
+    console.warn('Session解析失败，需要重新登录:', error instanceof Error ? error.message : 'Unknown error');
     return null;
   }
 }

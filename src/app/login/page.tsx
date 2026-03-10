@@ -41,11 +41,22 @@ export default function LoginPage() {
         }),
       });
 
-      const data = await response.json();
+      if (!response.ok) {
+        let errorMsg = `登录失败 (${response.status})`;
+        try {
+          const data = await response.json();
+          if (data.error) errorMsg = data.error;
+        } catch (e) {
+          console.warn('Failed to parse error response:', e);
+        }
+        setError(errorMsg);
+        return;
+      }
 
+      const data = await response.json();
       console.log('Login response:', { status: response.status, success: data.success, user: data.user });
 
-      if (!response.ok || !data.success) {
+      if (!data.success) {
         setError(data.error || '登录失败');
         return;
       }
@@ -57,11 +68,16 @@ export default function LoginPage() {
       await new Promise(resolve => setTimeout(resolve, 100));
       
       // 检查登录状态
-      const checkResponse = await fetch('/api/auth/check', {
-        credentials: 'include',
-      });
-      const checkData = await checkResponse.json();
-      console.log('Auth check:', checkData);
+      try {
+        const checkResponse = await fetch('/api/auth/check', {
+          credentials: 'include',
+        });
+        const checkData = await checkResponse.json();
+        console.log('Auth check:', checkData);
+      } catch (checkError) {
+        console.warn('Auth check failed:', checkError);
+        // 不阻塞登录流程
+      }
       
       router.push('/dashboard');
     } catch (err) {
