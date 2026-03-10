@@ -427,6 +427,11 @@ export function stopScheduler() {
 }
 
 /**
+ * 导出补执行函数，供外部手动调用
+ */
+export { catchUpMissedAutoFill };
+
+/**
  * 获取定时任务状态
  */
 export function getSchedulerStatus() {
