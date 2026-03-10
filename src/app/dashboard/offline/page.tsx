@@ -28,9 +28,10 @@ export default function OfflinePage() {
     if (savedSettings) {
       try {
         const settings: SyncSettings = JSON.parse(savedSettings);
-        setAutoSync(settings.autoSync);
-        setSyncInterval(settings.syncInterval);
-        setDataRetentionDays(settings.dataRetentionDays);
+        // 验证并转换数据类型，确保是有效的数字
+        setAutoSync(!!settings.autoSync);
+        setSyncInterval(typeof settings.syncInterval === 'number' && settings.syncInterval > 0 ? settings.syncInterval : 5);
+        setDataRetentionDays(typeof settings.dataRetentionDays === 'number' && settings.dataRetentionDays > 0 ? settings.dataRetentionDays : 365);
       } catch (error) {
         console.error('Failed to load sync settings:', error);
       }
@@ -71,7 +72,13 @@ export default function OfflinePage() {
             <Input
               type="number"
               value={syncInterval}
-              onChange={(e) => setSyncInterval(parseInt(e.target.value))}
+              onChange={(e) => {
+                const value = parseInt(e.target.value);
+                // 防止设置NaN，如果解析失败则保持当前值
+                if (!isNaN(value) && value >= 1 && value <= 60) {
+                  setSyncInterval(value);
+                }
+              }}
               min="1"
               max="60"
               disabled={!autoSync}
@@ -91,7 +98,13 @@ export default function OfflinePage() {
             <Input
               type="number"
               value={dataRetentionDays}
-              onChange={(e) => setDataRetentionDays(parseInt(e.target.value))}
+              onChange={(e) => {
+                const value = parseInt(e.target.value);
+                // 防止设置NaN，如果解析失败则保持当前值
+                if (!isNaN(value) && value >= 1) {
+                  setDataRetentionDays(value);
+                }
+              }}
               min="1"
             />
             <p className="text-xs text-muted-foreground">
