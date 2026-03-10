@@ -138,6 +138,14 @@ export default function OverviewPage() {
       
       // 检查响应状态
       if (!response.ok) {
+        // 如果是401错误（未登录），静默处理，让DashboardPage处理重定向
+        if (response.status === 401) {
+          console.warn('未登录或登录已过期');
+          setLoading(false);
+          return;
+        }
+        
+        // 其他错误抛出异常
         throw new Error(`HTTP ${response.status}: ${response.statusText}`);
       }
 
@@ -155,12 +163,6 @@ export default function OverviewPage() {
         
         // 增加错误计数
         setErrorCount(prev => prev + 1);
-        
-        // 如果是401错误（未登录），不显示警告（让DashboardPage处理重定向）
-        if (response.status === 401) {
-          console.warn('未登录或登录已过期');
-          return;
-        }
         
         // 其他错误显示警告
         if (errorCount < 2) {
