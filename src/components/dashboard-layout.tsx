@@ -49,6 +49,19 @@ export default function DashboardLayout({
     }
   }, [isAuthenticated, router]);
 
+  // 自动初始化定时任务（仅在校医登录时执行一次）
+  useEffect(() => {
+    if (user?.role === 'doctor') {
+      // 静默初始化定时任务
+      fetch('/api/scheduler/init?internal=true', {
+        method: 'POST',
+        credentials: 'include',
+      }).catch(error => {
+        console.error('Failed to initialize scheduler:', error);
+      });
+    }
+  }, [user]);
+
   const handleLogout = async () => {
     try {
       await fetch('/api/auth/logout', { method: 'POST' });
