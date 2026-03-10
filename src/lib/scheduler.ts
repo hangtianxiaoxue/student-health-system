@@ -298,15 +298,81 @@ async function catchUpMissedAutoFill() {
     // 获取今天的日期
     const today = new Date();
     const todayYear = today.getFullYear();
+    const currentHour = today.getHours();
 
-    // 检查过去7天的数据
+    // 检查今天及过去7天的数据
     const daysToCheck = 7;
-    for (let dayOffset = 1; dayOffset <= daysToCheck; dayOffset++) {
+    for (let dayOffset = 0; dayOffset <= daysToCheck; dayOffset++) {
       const checkDate = new Date(today);
       checkDate.setDate(checkDate.getDate() - dayOffset);
       const checkDateStr = checkDate.toISOString().split('T')[0];
 
-      console.log(`[${new Date().toISOString()}] 检查日期: ${checkDateStr}`);
+      // 对于今天，只检查已经过去的检测时间
+      if (dayOffset === 0) {
+        const todayCheckTimes = {
+          morning: 8,  // 晨检8点
+          noon: 12,    // 午检12点
+          evening: 16  // 晚检16点
+        };
+
+        // 根据当前时间决定检查哪些检测类型
+        const checkTypes: Array<'morning' | 'noon' | 'evening'> = [];
+        
+        if (currentHour > todayCheckTimes.morning + 1) {  // 9点后检查晨检
+          checkTypes.push('morning');
+        }
+        if (currentHour > todayCheckTimes.noon + 1) {  // 13点后检查午检
+          checkTypes.push('noon');
+        }
+        if (currentHour > todayCheckTimes.evening + 1) {  // 17点后检查晚检
+          checkTypes.push('evening');
+        }
+
+        if (checkTypes.length === 0) {
+          console.log(`[${new Date().toISOString()}] 今天 ${checkDateStr} 的检测时间还未到，跳过`);
+          continue;
+        }
+
+        console.log(`[${new Date().toISOString()}] 检查日期: ${checkDateStr} (今天, 检查类型: ${checkTypes.join(', ')})`);
+
+        // 遍历所有启用的规则
+        for (const rule of activeRules) {
+          // 检查年份是否匹配
+          if (rule.year !== todayYear) {
+            continue;
+          }
+
+          // 检查该日期是否在规则定义的日期范围内
+          const ruleDates = (rule.dates as string[]).map(d => {
+            const date = new Date(d);
+            return date.toISOString().split('T')[0];
+          });
+
+          if (!ruleDates.includes(checkDateStr)) {
+            continue;
+          }
+
+          // 获取班级ID列表
+          const classIds = rule.classIds as string[];
+
+          // 为今天已过的检测类型检查并执行
+          for (const checkType of checkTypes) {
+            try {
+              const result = await executeAutoFillForDate(checkType, checkDate, rule, doctorUser, classIds);
+              if (result.success + result.updated > 0) {
+                console.log(`[${new Date().toISOString()}] 补执行成功: 规则="${rule.name}", 日期=${checkDateStr}, ${checkType}, 成功=${result.success}, 更新=${result.updated}`);
+              }
+            } catch (error) {
+              console.error(`补执行失败: 规则="${rule.name}", 日期=${checkDateStr}, ${checkType}`, error);
+            }
+          }
+        }
+
+        continue;  // 处理完今天后继续处理过去几天
+      }
+
+      // 对于过去几天，检查所有检测类型
+      console.log(`[${new Date().toISOString()}] 检查日期: ${checkDateStr} (过去)`);
 
       // 遍历所有启用的规则
       for (const rule of activeRules) {
