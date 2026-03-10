@@ -176,8 +176,16 @@ export default function OverviewPage() {
       // 增加错误计数
       setErrorCount(prev => prev + 1);
       
-      // 如果是网络错误，显示警告
-      if (errorMsg.includes('fetch') || errorMsg.includes('network')) {
+      // 检查是否是401错误（Session过期）
+      if (errorMsg.includes('401') || errorMsg.includes('Unauthorized')) {
+        console.warn('Session已过期，需要重新登录');
+        // 401错误已在上面的response.ok检查中静默处理
+        // 这里只做日志记录
+        return;
+      }
+      
+      // 如果是网络错误，自动重试
+      if (errorMsg.includes('fetch') || errorMsg.includes('network') || errorMsg.includes('ERR_NETWORK') || errorMsg.includes('ERR_CONNECTION')) {
         console.warn('网络错误，将自动重试');
         // 自动重试（最多3次）
         if (retryCount < 3) {
@@ -187,11 +195,16 @@ export default function OverviewPage() {
               loadOverviewData();
             }
           }, 2000); // 2秒后重试
+        } else {
+          // 重试失败，显示错误
+          if (errorCount < 2) {
+            alert(`加载概览数据失败: 网络连接失败\n\n请检查网络连接后刷新页面重试`);
+          }
         }
       } else {
         // 其他错误显示警告
         if (errorCount < 2) {
-          alert(`加载概览数据失败: 网络错误\n\n${errorMsg}\n\n建议: 检查网络连接后刷新页面`);
+          alert(`加载概览数据失败: ${errorMsg}\n\n建议: 刷新页面重新登录`);
         }
       }
     } finally {
