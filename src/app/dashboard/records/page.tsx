@@ -53,9 +53,7 @@ export default function HealthRecordsPage() {
   const [classes, setClasses] = useState<any[]>([]);
   const [showEditDialog, setShowEditDialog] = useState(false);
   const [editingRecord, setEditingRecord] = useState<any>(null);
-  const [debugData, setDebugData] = useState<any>(null);
-  const [showDebugDialog, setShowDebugDialog] = useState(false);
-  const [creatingTestRecords, setCreatingTestRecords] = useState(false);
+
   const { toast } = useToast();
 
   useEffect(() => {
@@ -102,25 +100,6 @@ export default function HealthRecordsPage() {
         throw new Error('获取学生列表失败');
       }
 
-      // 添加调试信息
-      console.log('📊 加载健康记录:', {
-        dateStr,
-        selectedClass,
-        searchName,
-        studentsCount: studentsData.data?.length || 0,
-        recordsCount: recordsData.data?.length || 0,
-        recordsSuccess: recordsData.success,
-      });
-
-      if (recordsData.success && recordsData.data?.length > 0) {
-        console.log('📋 健康记录详情:', recordsData.data.map((r: HealthRecord) => ({
-          studentId: r.studentId,
-          checkType: r.checkType,
-          healthStatus: r.healthStatus,
-          date: r.date,
-        })));
-      }
-
       const recordsByStudent = new Map<string, Map<'morning' | 'noon' | 'evening', HealthRecord>>();
       if (recordsData.success) {
         recordsData.data.forEach((record: HealthRecord) => {
@@ -130,20 +109,6 @@ export default function HealthRecordsPage() {
           recordsByStudent.get(record.studentId)!.set(record.checkType, record);
         });
       }
-
-      console.log('🗂️ 记录分组结果:', {
-        totalStudents: recordsByStudent.size,
-        recordsByStudent: Array.from(recordsByStudent.entries()).map(([studentId, records]) => ({
-          studentId,
-          records: Array.from(records.entries()),
-        })),
-      });
-
-      console.log('👥 学生列表:', studentsData.data.map((s: any) => ({
-        id: s.id,
-        name: s.name,
-        classId: s.classId,
-      })));
 
       const studentsWithRecords: StudentWithRecords[] = studentsData.data.map((student: any) => {
         const classData = classes.find(c => c.id === student.classId);
@@ -268,89 +233,6 @@ export default function HealthRecordsPage() {
       toast({
         variant: 'destructive',
         title: '保存失败',
-        description: '请稍后重试',
-      });
-    }
-  };
-
-  // 创建测试记录
-  const createTestRecords = async () => {
-    console.log('🔧 开始创建测试记录...');
-    
-    if (!confirm('确定要为所有学生创建测试记录吗？这将覆盖现有记录。')) {
-      console.log('🔧 用户取消了操作');
-      return;
-    }
-
-    console.log('🔧 用户确认创建测试记录');
-    setCreatingTestRecords(true);
-
-    try {
-      const dateStr = format(selectedDate, 'yyyy-MM-dd');
-      console.log('🔧 日期:', dateStr);
-      console.log('🔧 发送API请求到: /api/debug/create-test-records');
-      
-      const response = await apiPost('/api/debug/create-test-records', { date: dateStr });
-      console.log('🔧 API响应状态:', response.status);
-      
-      const result = await response.json();
-      console.log('🔧 API响应数据:', result);
-
-      if (result.success) {
-        toast({
-          title: '测试记录创建成功',
-          description: result.message,
-        });
-        console.log('🔧 测试记录创建成功:', result);
-        // 重新加载数据
-        loadStudentsAndRecords();
-        // 刷新调试信息
-        if (showDebugDialog) {
-          loadDebugData();
-        }
-      } else {
-        toast({
-          variant: 'destructive',
-          title: '创建测试记录失败',
-          description: result.error,
-        });
-        console.error('🔧 创建测试记录失败:', result.error);
-      }
-    } catch (error) {
-      console.error('🔧 Failed to create test records:', error);
-      toast({
-        variant: 'destructive',
-        title: '创建测试记录失败',
-        description: '请稍后重试',
-      });
-    } finally {
-      setCreatingTestRecords(false);
-      console.log('🔧 创建测试记录流程结束');
-    }
-  };
-
-  // 调试函数：查看数据库记录
-  const loadDebugData = async () => {
-    try {
-      const dateStr = format(selectedDate, 'yyyy-MM-dd');
-      const response = await apiGet(`/api/debug/health-records?date=${dateStr}`);
-      const result = await response.json();
-
-      if (result.success) {
-        setDebugData(result);
-        setShowDebugDialog(true);
-      } else {
-        toast({
-          variant: 'destructive',
-          title: '获取调试信息失败',
-          description: result.error,
-        });
-      }
-    } catch (error) {
-      console.error('Failed to load debug data:', error);
-      toast({
-        variant: 'destructive',
-        title: '获取调试信息失败',
         description: '请稍后重试',
       });
     }
@@ -607,15 +489,10 @@ export default function HealthRecordsPage() {
             {/* 导出按钮 */}
             <div className="space-y-2">
               <Label>&nbsp;</Label>
-              <div className="flex gap-2">
-                <Button onClick={exportRecords} variant="default" className="flex-1">
-                  <Download className="h-4 w-4 mr-2" />
-                  导出
-                </Button>
-                <Button onClick={loadDebugData} variant="outline" className="flex-1">
-                  调试
-                </Button>
-              </div>
+              <Button onClick={exportRecords} variant="default" className="w-full">
+                <Download className="h-4 w-4 mr-2" />
+                导出
+              </Button>
             </div>
           </div>
         </CardContent>
@@ -736,91 +613,6 @@ export default function HealthRecordsPage() {
                 保存
               </Button>
             </div>
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      {/* 调试对话框 */}
-      <Dialog open={showDebugDialog} onOpenChange={setShowDebugDialog}>
-        <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
-          <DialogHeader>
-            <div className="flex justify-between items-center">
-              <DialogTitle>数据库记录调试信息</DialogTitle>
-              <Button
-                onClick={createTestRecords}
-                variant="default"
-                size="sm"
-                disabled={creatingTestRecords}
-              >
-                {creatingTestRecords && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-                创建测试记录
-              </Button>
-            </div>
-          </DialogHeader>
-          <div className="space-y-4">
-            {debugData && (
-              <>
-                <div className="space-y-2">
-                  <h3 className="font-semibold">统计信息</h3>
-                  <div className="grid grid-cols-2 gap-2 text-sm">
-                    <div>总记录数: {debugData.stats.totalRecords}</div>
-                    <div>过滤后记录数: {debugData.stats.filteredRecords}</div>
-                    <div>有记录的学生数: {debugData.stats.studentsWithRecords}</div>
-                  </div>
-                  <div className="grid grid-cols-3 gap-2 text-sm">
-                    <div>晨检: {debugData.stats.recordsByCheckType.morning}</div>
-                    <div>午检: {debugData.stats.recordsByCheckType.noon}</div>
-                    <div>晚检: {debugData.stats.recordsByCheckType.evening}</div>
-                  </div>
-                  <div className="grid grid-cols-3 gap-2 text-sm">
-                    <div>正常: {debugData.stats.recordsByStatus.normal}</div>
-                    <div>异常: {debugData.stats.recordsByStatus.abnormal}</div>
-                    <div>事假: {debugData.stats.recordsByStatus.leave}</div>
-                  </div>
-                  <div className="grid grid-cols-2 gap-2 text-sm">
-                    <div>自动填充: {debugData.stats.recordsByAutoFill.auto}</div>
-                    <div>手动填充: {debugData.stats.recordsByAutoFill.manual}</div>
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <h3 className="font-semibold">记录列表（按学生分组）</h3>
-                  <div className="border rounded-md p-4 max-h-96 overflow-y-auto">
-                    {debugData.recordsByStudent.map((item: any) => (
-                      <div key={item.studentId} className="mb-4 pb-4 border-b last:border-0">
-                        <div className="font-semibold mb-2">
-                          {item.studentName} (ID: {item.studentId})
-                        </div>
-                        <div className="space-y-1 text-sm">
-                          {item.records.map((record: any) => (
-                            <div key={record.id} className="flex gap-2 items-center bg-gray-50 p-2 rounded">
-                              <span className="font-mono text-xs bg-blue-100 px-2 py-1 rounded">
-                                {record.checkType}
-                              </span>
-                              <span className={`font-medium ${
-                                record.healthStatus === 'normal' ? 'text-green-600' :
-                                record.healthStatus === 'abnormal' ? 'text-red-600' :
-                                'text-blue-600'
-                              }`}>
-                                {record.healthStatus === 'normal' ? '正常' :
-                                 record.healthStatus === 'abnormal' ? '异常' :
-                                 '事假'}
-                              </span>
-                              <span className="text-xs text-gray-500">
-                                {record.recordDateStr} ({record.isAutoFill ? '自动' : '手动'})
-                              </span>
-                            </div>
-                          ))}
-                          {item.records.length === 0 && (
-                            <div className="text-gray-500 text-sm">无记录</div>
-                          )}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </>
-            )}
           </div>
         </DialogContent>
       </Dialog>
