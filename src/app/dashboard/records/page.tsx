@@ -246,7 +246,13 @@ export default function HealthRecordsPage() {
 
   // 批量填充为正常
   const bulkFillNormal = async (checkType: 'morning' | 'noon' | 'evening') => {
-    if (!confirm(`确定要将所有学生设置为正常吗？此操作将覆盖现有记录。`)) {
+    const checkTypeNames = {
+      morning: '晨检',
+      noon: '午检',
+      evening: '晚检'
+    };
+
+    if (!confirm(`确定要将所有学生设置为${checkTypeNames[checkType]}正常吗？此操作将覆盖现有的自动填充记录。`)) {
       return;
     }
 
@@ -264,10 +270,28 @@ export default function HealthRecordsPage() {
       const result = await response.json();
 
       if (result.success) {
+        let message = `${checkTypeNames[checkType]}批量填充完成：创建 ${result.successCount} 条，更新 ${result.updatedCount} 条`;
+        
+        if (result.skippedCount > 0) {
+          message += `，跳过 ${result.skippedCount} 条`;
+        }
+        
+        if (result.failedCount > 0) {
+          message += `，失败 ${result.failedCount} 条`;
+        }
+
         toast({
-          title: '批量填充成功',
-          description: `${result.message}`,
+          title: '批量填充完成',
+          description: message,
+          variant: result.failedCount > 0 ? 'destructive' : 'default',
         });
+
+        // 如果有失败记录，显示详细信息
+        if (result.failedRecords && result.failedRecords.length > 0) {
+          console.error('[批量填充] 失败记录:', result.failedRecords);
+          alert(`以下学生填充失败：\n${result.failedRecords.join('\n')}`);
+        }
+
         loadStudentsAndRecords();
       } else {
         toast({

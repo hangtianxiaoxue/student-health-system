@@ -72,7 +72,11 @@ export async function POST(request: NextRequest) {
     let successCount = 0;
     let updatedCount = 0;
     let skippedCount = 0;
+    let failedCount = 0;
     const skippedRecords: string[] = [];
+    const failedRecords: string[] = [];
+
+    console.log(`[批量填充] 开始处理 ${students.length} 个学生...`);
 
     for (const student of students) {
       try {
@@ -105,8 +109,14 @@ export async function POST(request: NextRequest) {
               symptoms: defaultHealthStatus === 'normal' ? null : existingRecord.symptoms,
               isAutoFill: true,  // 标记为自动填充
             });
-            updatedCount++;
-            console.log(`[批量填充] 更新记录成功: ${student.name}, 更新后ID: ${updated?.id}`);
+            if (updated) {
+              updatedCount++;
+              console.log(`[批量填充] 更新记录成功: ${student.name}, 更新后ID: ${updated?.id}`);
+            } else {
+              failedCount++;
+              failedRecords.push(`${student.name} (更新失败)`);
+              console.error(`[批量填充] 更新记录失败: ${student.name}`);
+            }
           } else {
             // 跳过手动填写的记录，不覆盖
             skippedCount++;
@@ -130,20 +140,24 @@ export async function POST(request: NextRequest) {
           console.log(`[批量填充] 创建记录成功: ${student.name}, 记录ID: ${created.id}`);
         }
       } catch (error) {
+        failedCount++;
+        failedRecords.push(`${student.name} (${(error as Error).message})`);
         console.error(`处理学生 ${student.name} 失败:`, error);
       }
     }
 
-    console.log(`[批量填充] 完成 - 成功: ${successCount}, 更新: ${updatedCount}, 跳过: ${skippedCount}, 总计: ${students.length}`);
+    console.log(`[批量填充] 完成 - 成功: ${successCount}, 更新: ${updatedCount}, 跳过: ${skippedCount}, 失败: ${failedCount}, 总计: ${students.length}`);
 
     const result = {
       success: true,
-      message: `批量填充完成：创建 ${successCount} 条，更新 ${updatedCount} 条，跳过 ${skippedCount} 条`,
+      message: `批量填充完成：创建 ${successCount} 条，更新 ${updatedCount} 条，跳过 ${skippedCount} 条，失败 ${failedCount} 条`,
       successCount,
       updatedCount,
       skippedCount,
+      failedCount,
       total: students.length,
       skippedRecords: skippedRecords.length > 0 ? skippedRecords : undefined,
+      failedRecords: failedRecords.length > 0 ? failedRecords : undefined,
     };
 
     console.log(`[批量填充] 返回结果:`, result);
