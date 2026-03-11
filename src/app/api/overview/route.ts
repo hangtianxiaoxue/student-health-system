@@ -81,14 +81,7 @@ export async function GET(request: NextRequest) {
       r => r.healthStatus === 'leave'
     ).length;
 
-    // 8. 计算完成率（每人每天可能有3条记录：晨检、午检、晚检）
-    const totalRecords = todayRecords.length;
-    const expectedRecords = totalStudents * 3;
-    const completionRate = totalStudents > 0 && expectedRecords > 0
-      ? Math.min(100, Math.round((totalRecords / expectedRecords) * 100))
-      : 0;
-
-    // 9. 提取班主任信息（从学生表中，按班级分组）
+    // 8. 提取班主任信息（从学生表中，按班级分组）
     const teacherMap = new Map<string, {
       name: string;
       phone: string;
@@ -118,7 +111,7 @@ export async function GET(request: NextRequest) {
 
     console.log('Overview API - Teachers found:', teacherMap.size);
 
-    // 10. 为每个班主任补充今日统计数据
+    // 9. 为每个班主任补充今日统计数据
     const teachers = Array.from(teacherMap.values()).map(teacher => {
       // 获取该班级的所有学生ID
       const classStudentIds = allStudents
@@ -140,11 +133,6 @@ export async function GET(request: NextRequest) {
         r.healthStatus === 'leave'
       ).length;
 
-      // 计算完成率
-      const classCompletionRate = teacher.studentCount > 0
-        ? Math.min(100, Math.round((classRecords.length / (teacher.studentCount * 3)) * 100))
-        : 0;
-
       return {
         id: `${teacher.name}-${teacher.classId}`,
         name: teacher.name,
@@ -154,7 +142,6 @@ export async function GET(request: NextRequest) {
         studentCount: teacher.studentCount,
         todayAbnormal: todayAbnormalForClass,
         todayLeave: todayLeaveForClass,
-        completionRate: classCompletionRate,
       };
     });
 
@@ -165,7 +152,6 @@ export async function GET(request: NextRequest) {
           totalStudents,
           todayAbnormal,
           todayLeave,
-          completionRate,
           totalClasses,
           totalTeachers: teachers.length,
         },

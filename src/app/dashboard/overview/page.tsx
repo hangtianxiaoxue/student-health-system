@@ -28,7 +28,6 @@ export default function OverviewPage() {
     totalStudents: 0,
     todayAbnormal: 0,
     todayLeave: 0,
-    completionRate: 0,
     totalClasses: 0,
     totalTeachers: 0,
   });
@@ -42,7 +41,6 @@ export default function OverviewPage() {
     studentCount: number;
     todayAbnormal: number;
     todayLeave: number;
-    completionRate: number;
   }>>([]);
 
   useEffect(() => {
@@ -267,7 +265,7 @@ export default function OverviewPage() {
       )}
 
       {/* 统计卡片 */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         <StatsCard
           title="学生总数"
           value={stats.totalStudents}
@@ -286,12 +284,6 @@ export default function OverviewPage() {
           value={stats.todayLeave}
           icon={<Activity className="h-5 w-5" />}
           color="yellow"
-        />
-        <StatsCard
-          title="完成率"
-          value={`${stats.completionRate}%`}
-          icon={<CheckCircle className="h-5 w-5" />}
-          color="green"
         />
       </div>
 
@@ -321,7 +313,6 @@ export default function OverviewPage() {
                   <th className="text-center p-2 font-medium">学生人数</th>
                   <th className="text-center p-2 font-medium">今日异常</th>
                   <th className="text-center p-2 font-medium">今日事假</th>
-                  <th className="text-center p-2 font-medium">完成率</th>
                   <th className="text-center p-2 font-medium">操作</th>
                 </tr>
               </thead>
@@ -342,7 +333,6 @@ export default function OverviewPage() {
                         {teacher.todayLeave}
                       </span>
                     </td>
-                    <td className="p-2 text-center">{teacher.completionRate}%</td>
                     <td className="p-2 text-center">
                       <Button variant="ghost" size="sm">
                         <PhoneCall className="h-4 w-4" />
@@ -377,18 +367,6 @@ export default function OverviewPage() {
                 <div>
                   <p className="text-sm font-medium text-green-800">今日检查完成</p>
                   <p className="text-sm text-green-700">今日暂无异常记录，一切正常</p>
-                </div>
-              </div>
-            )}
-            
-            {stats.completionRate < 100 && (
-              <div className="flex items-start gap-2 p-3 bg-blue-50 border border-blue-200 rounded-md">
-                <Activity className="h-5 w-5 text-blue-600 flex-shrink-0 mt-0.5" />
-                <div>
-                  <p className="text-sm font-medium text-blue-800">检查完成率提醒</p>
-                  <p className="text-sm text-blue-700">
-                    今日检查完成率为 {stats.completionRate}%，还有 {stats.totalStudents * 3 - Math.round(stats.totalStudents * 3 * stats.completionRate / 100)} 条检查记录待完成
-                  </p>
                 </div>
               </div>
             )}
@@ -443,7 +421,6 @@ interface TeacherCardProps {
     studentCount: number;
     todayAbnormal: number;
     todayLeave: number;
-    completionRate: number;
   };
 }
 
@@ -489,11 +466,6 @@ function TeacherCard({ teacher }: TeacherCardProps) {
             <span className={`font-medium ${teacher.todayLeave > 0 ? 'text-yellow-600' : 'text-green-600'}`}>
               {teacher.todayLeave}
             </span>
-          </div>
-          
-          <div className="flex items-center justify-between text-sm">
-            <span className="text-muted-foreground">完成率</span>
-            <span className="font-medium">{teacher.completionRate}%</span>
           </div>
         </div>
       </CardContent>
