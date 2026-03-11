@@ -88,9 +88,15 @@ export default function HealthRecordsPage() {
         ...(searchName && { name: searchName }),
       });
 
+      // 记录查询也需要传递 classId 参数
+      const recordParams = new URLSearchParams({
+        date: dateStr,
+        ...(selectedClass !== 'all' && { classId: selectedClass }),
+      });
+
       const [studentsRes, recordsRes] = await Promise.all([
         apiGet(`/api/students?${studentParams}`),
-        apiGet(`/api/health-records?date=${dateStr}`),
+        apiGet(`/api/health-records?${recordParams}`),
       ]);
 
       const studentsData = await studentsRes.json();
@@ -395,19 +401,27 @@ export default function HealthRecordsPage() {
             {/* 班级选择 */}
             <div className="space-y-2">
               <Label>选择班级</Label>
-              <Select value={selectedClass} onValueChange={setSelectedClass}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">全部班级</SelectItem>
-                  {classes.map((cls) => (
-                    <SelectItem key={cls.id} value={cls.id}>
-                      {cls.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              {user?.role === 'teacher' ? (
+                // 班主任只能查看本班，不显示选择器
+                <div className="flex items-center h-10 px-3 border rounded-md bg-muted">
+                  {classes.find(c => c.id === user.classId)?.name || '未分配班级'}
+                </div>
+              ) : (
+                // 校医可以选择班级
+                <Select value={selectedClass} onValueChange={setSelectedClass}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">全部班级</SelectItem>
+                    {classes.map((cls) => (
+                      <SelectItem key={cls.id} value={cls.id}>
+                        {cls.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
             </div>
 
             {/* 学生姓名搜索 */}
