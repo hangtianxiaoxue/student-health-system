@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { healthRecordManager } from '@/storage/database';
 import { getSession } from '@/lib/session';
 import { studentManager, classManager } from '@/storage/database';
-import { format } from 'date-fns';
+import { getStartOfDay, getEndOfDay } from '@/lib/date-utils';
 
 /**
  * 批量填充健康记录（班级维度）
@@ -39,9 +39,13 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // 使用 format 函数确保日期格式一致，避免时区问题
-    const targetDateStr = date;
-    console.log(`[批量填充] 目标日期字符串:`, targetDateStr);
+    // 使用 UTC 方法设置日期范围，避免时区问题
+    const targetDate = new Date(date);
+    const dateRangeStart = getStartOfDay(targetDate);
+    const dateRangeEnd = getEndOfDay(targetDate);
+    
+    console.log(`[批量填充] 目标日期: ${date}`);
+    console.log(`[批量填充] 日期范围: ${dateRangeStart.toISOString()} ~ ${dateRangeEnd.toISOString()}`);
 
     // 获取班级中的所有学生
     let students;
@@ -72,20 +76,19 @@ export async function POST(request: NextRequest) {
 
     for (const student of students) {
       try {
-        // 检查是否已存在记录
+        // 检查是否已存在记录（使用日期范围查询）
         const existingRecords = await healthRecordManager.getHealthRecords({
           filters: {
             studentId: student.id,
             checkType,
+            dateRange: {
+              start: dateRangeStart,
+              end: dateRangeEnd,
+            },
           },
         });
 
-        // 使用 format 函数确保日期比较的一致性
-        const existingRecord = existingRecords.find(r => {
-          const recordDateStr = format(new Date(r.date), 'yyyy-MM-dd');
-          console.log(`[批量填充] 检查记录: ${student.name}, 记录日期: ${recordDateStr}, 目标日期: ${targetDateStr}`);
-          return recordDateStr === targetDateStr;
-        });
+        const existingRecord = existingRecords[0];
 
         if (existingRecord) {
           console.log(`[批量填充] 找到现有记录: ${student.name}, ID: ${existingRecord.id}, isAutoFill: ${existingRecord.isAutoFill}`);
@@ -112,12 +115,11 @@ export async function POST(request: NextRequest) {
           }
         } else {
           // 创建新记录，标记为自动填充
-          // 使用日期字符串，避免时区问题
-          const newDate = new Date(targetDateStr + 'T00:00:00');
-          console.log(`[批量填充] 创建新记录: ${student.name}, 日期: ${newDate.toISOString()}, studentId: ${student.id}`);
+          // 使用日期范围的开始时间
+          console.log(`[批量填充] 创建新记录: ${student.name}, 日期: ${dateRangeStart.toISOString()}, studentId: ${student.id}`);
           const created = await healthRecordManager.createHealthRecord({
             studentId: student.id,
-            date: newDate,
+            date: dateRangeStart,
             checkType,
             healthStatus: defaultHealthStatus,
             disposition: defaultDisposition,
