@@ -245,11 +245,10 @@ export default function HealthRecordsPage() {
   };
 
   // 批量填充为正常
-  const bulkFillNormal = async (checkType: 'morning' | 'noon' | 'evening') => {
+  const bulkFillNormal = async (checkType: 'morning' | 'noon') => {
     const checkTypeNames = {
       morning: '晨检',
-      noon: '午检',
-      evening: '晚检'
+      noon: '午检'
     };
 
     if (!confirm(`确定要将所有学生设置为${checkTypeNames[checkType]}正常吗？此操作将覆盖现有的自动填充记录。`)) {
@@ -498,21 +497,6 @@ export default function HealthRecordsPage() {
                       '午检填充'
                     )}
                   </Button>
-                  <Button
-                    onClick={() => bulkFillNormal('evening')}
-                    disabled={bulkFilling || loading}
-                    variant="outline"
-                    size="sm"
-                  >
-                    {bulkFilling ? (
-                      <>
-                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                        填充中...
-                      </>
-                    ) : (
-                      '晚检填充'
-                    )}
-                  </Button>
                 </div>
               </div>
             ) : (
@@ -559,7 +543,6 @@ export default function HealthRecordsPage() {
                     <th className="text-left py-3 px-4 font-medium">学生姓名</th>
                     <th className="text-left py-3 px-4 font-medium">晨检</th>
                     <th className="text-left py-3 px-4 font-medium">午检</th>
-                    <th className="text-left py-3 px-4 font-medium">晚检</th>
                     <th className="text-left py-3 px-4 font-medium">监护人</th>
                     <th className="text-left py-3 px-4 font-medium">监护人电话</th>
                   </tr>
@@ -568,8 +551,7 @@ export default function HealthRecordsPage() {
                   {students.map((student) => {
                     const hasAbnormalRecord =
                       (student.morningRecord && student.morningRecord.healthStatus !== 'normal') ||
-                      (student.noonRecord && student.noonRecord.healthStatus !== 'normal') ||
-                      (student.eveningRecord && student.eveningRecord.healthStatus !== 'normal');
+                      (student.noonRecord && student.noonRecord.healthStatus !== 'normal');
 
                     return (
                       <tr
@@ -582,7 +564,6 @@ export default function HealthRecordsPage() {
                         <td className="py-3 px-4 font-medium">{student.name}</td>
                         <td className="py-3 px-4">{getRecordCell(student.morningRecord, 'morning', student.id)}</td>
                         <td className="py-3 px-4">{getRecordCell(student.noonRecord, 'noon', student.id)}</td>
-                        <td className="py-3 px-4">{getRecordCell(student.eveningRecord, 'evening', student.id)}</td>
                         <td className="py-3 px-4">{student.guardianName}</td>
                         <td className="py-3 px-4">{student.guardianPhone1}</td>
                       </tr>

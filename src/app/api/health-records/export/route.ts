@@ -70,9 +70,6 @@ export async function GET(request: NextRequest) {
         '午检状态',
         '午检症状',
         '午检处置',
-        '晚检状态',
-        '晚检症状',
-        '晚检处置',
         '监护人',
         '监护人电话',
         '班主任姓名',
@@ -84,7 +81,6 @@ export async function GET(request: NextRequest) {
       const studentRecords = recordsMap.get(student.id);
       const morningRecord = studentRecords?.get('morning');
       const noonRecord = studentRecords?.get('noon');
-      const eveningRecord = studentRecords?.get('evening');
 
       const row = [
         classMap.get(student.classId) || student.classId,
@@ -96,9 +92,6 @@ export async function GET(request: NextRequest) {
         noonRecord?.healthStatus === 'normal' ? '正常' : noonRecord?.healthStatus === 'abnormal' ? '异常' : noonRecord?.healthStatus === 'leave' ? '事假' : '未检测',
         noonRecord?.symptoms || '',
         noonRecord?.disposition || '',
-        eveningRecord?.healthStatus === 'normal' ? '正常' : eveningRecord?.healthStatus === 'abnormal' ? '异常' : eveningRecord?.healthStatus === 'leave' ? '事假' : '未检测',
-        eveningRecord?.symptoms || '',
-        eveningRecord?.disposition || '',
         student.guardianName,
         student.guardianPhone1,
         student.headTeacherName,
@@ -122,9 +115,6 @@ export async function GET(request: NextRequest) {
       { wch: 8 },  // 午检状态
       { wch: 20 }, // 午检症状
       { wch: 20 }, // 午检处置
-      { wch: 8 },  // 晚检状态
-      { wch: 20 }, // 晚检症状
-      { wch: 20 }, // 晚检处置
       { wch: 12 }, // 监护人
       { wch: 18 }, // 监护人电话
       { wch: 10 }, // 班主任姓名
@@ -133,7 +123,7 @@ export async function GET(request: NextRequest) {
 
     // 创建工作簿
     const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, worksheet, '晨午晚检记录');
+    XLSX.utils.book_append_sheet(workbook, worksheet, '晨午检记录');
 
     // 生成 buffer
     const buffer = XLSX.write(workbook, {
@@ -142,7 +132,7 @@ export async function GET(request: NextRequest) {
     }) as Buffer;
 
     // 返回文件
-    const fileName = `晨午晚检记录_${dateStr}.xlsx`;
+    const fileName = `晨午检记录_${dateStr}.xlsx`;
     const encodedFileName = encodeURIComponent(fileName);
 
     return new NextResponse(new Uint8Array(buffer), {
