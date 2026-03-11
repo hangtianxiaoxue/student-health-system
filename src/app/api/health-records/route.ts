@@ -22,12 +22,25 @@ export async function GET(request: NextRequest) {
 
     let records = await healthRecordManager.getHealthRecords({ limit: 1000000 });
 
-    // 过滤记录 - 使用 format 函数确保时区一致性
+    // 过滤记录 - 使用数据库层面的日期范围查询，确保与查询页面一致
     if (date) {
-      records = records.filter(r => {
-        const recordDate = format(new Date(r.date), 'yyyy-MM-dd');
-        return recordDate === date;
-      });
+      // 使用与查询页面相同的日期范围查询方式
+      const recordConditions: any = {
+        limit: 1000000,
+        filters: {
+          dateRange: {
+            start: new Date(date),
+            end: new Date(date),
+          },
+        },
+      };
+      
+      // 设置开始日期为当天 00:00:00
+      recordConditions.filters.dateRange.start.setHours(0, 0, 0, 0);
+      // 设置结束日期为当天 23:59:59.999
+      recordConditions.filters.dateRange.end.setHours(23, 59, 59, 999);
+      
+      records = await healthRecordManager.getHealthRecords(recordConditions);
     }
 
     if (classId && classId !== 'all') {
@@ -132,20 +145,26 @@ export async function POST(request: NextRequest) {
     }
 
     // 检查是否已存在相同date、studentId和checkType的记录
-    // 获取所有记录，然后按日期字符串过滤以避免时区问题
-    const allRecords = await healthRecordManager.getHealthRecords({
+    // 使用与查询页面相同的日期范围查询方式，确保一致性
+    const dateRangeStart = new Date(date);
+    dateRangeStart.setHours(0, 0, 0, 0);
+    
+    const dateRangeEnd = new Date(date);
+    dateRangeEnd.setHours(23, 59, 59, 999);
+
+    const existingRecords = await healthRecordManager.getHealthRecords({
       filters: {
         studentId,
         checkType,
+        dateRange: {
+          start: dateRangeStart,
+          end: dateRangeEnd,
+        },
       },
       limit: 1000000,
     });
 
-    // 在内存中过滤日期，使用 format 函数确保时区一致性
-    const existingRecord = allRecords.find(r => {
-      const recordDate = format(new Date(r.date), 'yyyy-MM-dd');
-      return recordDate === date;
-    });
+    const existingRecord = existingRecords[0];
 
     if (existingRecord) {
       // 如果记录已存在，更新该记录
