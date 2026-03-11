@@ -271,231 +271,28 @@ async function executeAutoFill(checkType: 'morning' | 'noon' | 'evening') {
 }
 
 /**
- * 补执行历史未执行的自动填充任务
- * 每小时执行一次，检查过去7天内是否有未执行的任务
- */
-async function catchUpMissedAutoFill() {
-  try {
-    console.log(`[${new Date().toISOString()}] 开始检查并补执行历史未执行的自动填充任务...`);
-
-    // 获取所有启用的自动填充规则
-    const rules = await autoFillRuleManager.getAutoFillRules();
-    const activeRules = rules.filter(r => r.status === 'active');
-
-    if (activeRules.length === 0) {
-      console.log(`[${new Date().toISOString()}] 没有找到启用的自动填充规则`);
-      return;
-    }
-
-    // 获取校医账号作为执行者
-    const doctorUsers = await userManager.getUsersByRole('doctor');
-    const doctorUser = doctorUsers.length > 0 ? doctorUsers[0] : null;
-    if (!doctorUser) {
-      console.log(`[${new Date().toISOString()}] 没有找到校医账号，无法执行自动填充`);
-      return;
-    }
-
-    // 获取今天的日期
-    const today = new Date();
-    const todayYear = today.getFullYear();
-    const currentHour = today.getHours();
-
-    // 检查今天及过去7天的数据
-    const daysToCheck = 7;
-    for (let dayOffset = 0; dayOffset <= daysToCheck; dayOffset++) {
-      const checkDate = new Date(today);
-      checkDate.setDate(checkDate.getDate() - dayOffset);
-      const checkDateStr = checkDate.toISOString().split('T')[0];
-
-      // 对于今天，只检查已经过去的检测时间
-      if (dayOffset === 0) {
-        const todayCheckTimes = {
-          morning: 8,  // 晨检8点
-          noon: 12,    // 午检12点
-          evening: 16  // 晚检16点
-        };
-
-        // 根据当前时间决定检查哪些检测类型
-        const checkTypes: Array<'morning' | 'noon' | 'evening'> = [];
-        
-        if (currentHour > todayCheckTimes.morning + 1) {  // 9点后检查晨检
-          checkTypes.push('morning');
-        }
-        if (currentHour > todayCheckTimes.noon + 1) {  // 13点后检查午检
-          checkTypes.push('noon');
-        }
-        if (currentHour > todayCheckTimes.evening + 1) {  // 17点后检查晚检
-          checkTypes.push('evening');
-        }
-
-        if (checkTypes.length === 0) {
-          console.log(`[${new Date().toISOString()}] 今天 ${checkDateStr} 的检测时间还未到，跳过`);
-          continue;
-        }
-
-        console.log(`[${new Date().toISOString()}] 检查日期: ${checkDateStr} (今天, 检查类型: ${checkTypes.join(', ')})`);
-
-        // 遍历所有启用的规则
-        for (const rule of activeRules) {
-          // 检查年份是否匹配
-          if (rule.year !== todayYear) {
-            continue;
-          }
-
-          // 检查该日期是否在规则定义的日期范围内
-          const ruleDates = (rule.dates as string[]).map(d => {
-            const date = new Date(d);
-            return date.toISOString().split('T')[0];
-          });
-
-          if (!ruleDates.includes(checkDateStr)) {
-            continue;
-          }
-
-          // 获取班级ID列表
-          const classIds = rule.classIds as string[];
-
-          // 为今天已过的检测类型检查并执行
-          for (const checkType of checkTypes) {
-            try {
-              const result = await executeAutoFillForDate(checkType, checkDate, rule, doctorUser, classIds);
-              if (result.success + result.updated > 0) {
-                console.log(`[${new Date().toISOString()}] 补执行成功: 规则="${rule.name}", 日期=${checkDateStr}, ${checkType}, 成功=${result.success}, 更新=${result.updated}`);
-              }
-            } catch (error) {
-              console.error(`补执行失败: 规则="${rule.name}", 日期=${checkDateStr}, ${checkType}`, error);
-            }
-          }
-        }
-
-        continue;  // 处理完今天后继续处理过去几天
-      }
-
-      // 对于过去几天，检查所有检测类型
-      console.log(`[${new Date().toISOString()}] 检查日期: ${checkDateStr} (过去)`);
-
-      // 遍历所有启用的规则
-      for (const rule of activeRules) {
-        // 检查年份是否匹配
-        if (rule.year !== todayYear) {
-          continue;
-        }
-
-        // 检查该日期是否在规则定义的日期范围内
-        const ruleDates = (rule.dates as string[]).map(d => {
-          const date = new Date(d);
-          return date.toISOString().split('T')[0];
-        });
-
-        if (!ruleDates.includes(checkDateStr)) {
-          continue;
-        }
-
-        // 获取班级ID列表
-        const classIds = rule.classIds as string[];
-
-        // 为每个检测类型检查并执行
-        for (const checkType of ['morning', 'noon', 'evening'] as const) {
-          try {
-            const result = await executeAutoFillForDate(checkType, checkDate, rule, doctorUser, classIds);
-            if (result.success + result.updated > 0) {
-              console.log(`[${new Date().toISOString()}] 补执行成功: 规则="${rule.name}", 日期=${checkDateStr}, ${checkType}, 成功=${result.success}, 更新=${result.updated}`);
-            }
-          } catch (error) {
-            console.error(`补执行失败: 规则="${rule.name}", 日期=${checkDateStr}, ${checkType}`, error);
-          }
-        }
-      }
-    }
-
-    console.log(`[${new Date().toISOString()}] 补执行检查完成`);
-  } catch (error) {
-    console.error(`[${new Date().toISOString()}] 补执行自动填充错误:`, error);
-  }
-}
-
-/**
  * 初始化定时任务
+ * 注意：此功能已禁用，现在使用登录时自动填充的方式
  */
 export async function initializeScheduler() {
-  console.log('[Scheduler] initializeScheduler called, initialized:', initialized);
-
-  if (initialized) {
-    console.log('[Scheduler] 定时任务已初始化，跳过');
-    return;
-  }
-
-  if (initializing) {
-    console.log('[Scheduler] 定时任务正在初始化中，跳过');
-    return;
-  }
-
-  initializing = true;
-  console.log('[Scheduler] 开始初始化定时任务管理器...');
-
-  try {
-    // 晨检任务 - 每5分钟检查一次是否需要执行（降低频率，避免过度消耗资源）
-    morningTask = cron.schedule('*/5 * * * *', async () => {
-      await executeAutoFill('morning');
-    });
-    console.log('[Scheduler] 晨检任务已启动（每5分钟检查一次，容差±30分钟）');
-
-    // 午检任务 - 每5分钟检查一次是否需要执行
-    noonTask = cron.schedule('*/5 * * * *', async () => {
-      await executeAutoFill('noon');
-    });
-    console.log('[Scheduler] 午检任务已启动（每5分钟检查一次，容差±30分钟）');
-
-    // 晚检任务 - 每5分钟检查一次是否需要执行
-    eveningTask = cron.schedule('*/5 * * * *', async () => {
-      await executeAutoFill('evening');
-    });
-    console.log('[Scheduler] 晚检任务已启动（每5分钟检查一次，容差±30分钟）');
-
-    // 补执行任务 - 每小时执行一次，检查并补执行过去7天内未执行的任务
-    catchUpTask = cron.schedule('0 * * * *', async () => {
-      await catchUpMissedAutoFill();
-    });
-    console.log('[Scheduler] 补执行任务已启动（每小时检查过去7天）');
-
-    initialized = true;
-    console.log('[Scheduler] ✓ 定时任务管理器初始化完成');
-  } catch (error) {
-    console.error('[Scheduler] ✗ 定时任务初始化失败:', error);
-    throw error;
-  } finally {
-    initializing = false;
-  }
+  console.log('[Scheduler] 定时任务功能已禁用，改为登录时自动填充');
+  console.log('[Scheduler] 任何用户登录系统都会自动填充当天的晨检、午检、晚检记录为正常');
 }
 
 /**
  * 停止所有定时任务
  */
 export function stopScheduler() {
-  if (morningTask) {
-    morningTask.stop();
-    morningTask = null;
-  }
-  if (noonTask) {
-    noonTask.stop();
-    noonTask = null;
-  }
-  if (eveningTask) {
-    eveningTask.stop();
-    eveningTask = null;
-  }
-  if (catchUpTask) {
-    catchUpTask.stop();
-    catchUpTask = null;
-  }
-  initialized = false;
-  console.log('定时任务管理器已停止');
+  console.log('[Scheduler] 定时任务已禁用，无需停止');
 }
 
 /**
  * 导出补执行函数，供外部手动调用
+ * 注意：此功能已禁用，不再需要手动补执行
  */
-export { catchUpMissedAutoFill };
+export async function catchUpMissedAutoFill() {
+  console.log('[Scheduler] 补执行功能已禁用，改为登录时自动填充，不会遗漏任务');
+}
 
 /**
  * 获取定时任务状态

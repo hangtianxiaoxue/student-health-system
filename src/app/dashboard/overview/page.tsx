@@ -23,7 +23,6 @@ export default function OverviewPage() {
   const [isOnline, setIsOnline] = useState(true);
   const [errorCount, setErrorCount] = useState(0);
   const [retryCount, setRetryCount] = useState(0);
-  const [catchUpLoading, setCatchUpLoading] = useState(false);
   
   const [stats, setStats] = useState({
     totalStudents: 0,
@@ -212,54 +211,6 @@ export default function OverviewPage() {
     }
   };
 
-  // 手动触发补执行任务
-  const handleCatchUp = async () => {
-    if (user?.role !== 'doctor') {
-      alert('只有校医可以手动触发补执行任务');
-      return;
-    }
-
-    if (!isOnline) {
-      alert('网络已断开，无法执行补执行任务');
-      return;
-    }
-
-    const confirm = window.confirm(
-      '确定要手动触发补执行任务吗？\n\n' +
-      '此操作将补执行过去7天内遗漏的自动填充任务。\n' +
-      '这可能需要一些时间，请稍候...'
-    );
-
-    if (!confirm) {
-      return;
-    }
-
-    try {
-      setCatchUpLoading(true);
-      const response = await fetch('/api/scheduler/catchup', {
-        method: 'POST',
-        credentials: 'include',
-      });
-
-      const data = await response.json();
-
-      if (data.success) {
-        alert('补执行任务已启动！\n\n请稍等片刻后刷新页面查看结果。\n详细执行情况请查看服务器日志。');
-        // 3秒后自动刷新数据
-        setTimeout(() => {
-          loadOverviewData();
-        }, 3000);
-      } else {
-        alert(`补执行任务失败：${data.error}`);
-      }
-    } catch (error) {
-      console.error('Catch up error:', error);
-      alert('补执行任务失败：网络错误');
-    } finally {
-      setCatchUpLoading(false);
-    }
-  };
-
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64">
@@ -311,34 +262,6 @@ export default function OverviewPage() {
               <p className="font-medium text-red-900">网络已断开</p>
               <p className="text-sm text-red-700">请检查网络连接，网络恢复后将自动刷新数据</p>
             </div>
-          </div>
-        </div>
-      )}
-
-      {/* 补执行任务提示（仅校医可见） */}
-      {user?.role === 'doctor' && isOnline && (
-        <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <Activity className="h-5 w-5 text-blue-600" />
-              <div>
-                <p className="font-medium text-blue-900">补执行任务</p>
-                <p className="text-sm text-blue-700">
-                  系统会在每小时整点自动补执行过去7天内遗漏的自动填充任务。
-                  您也可以手动触发补执行任务。
-                </p>
-              </div>
-            </div>
-            <Button
-              onClick={handleCatchUp}
-              variant="outline"
-              size="sm"
-              disabled={catchUpLoading}
-              className="bg-blue-600 text-white hover:bg-blue-700"
-            >
-              <Activity className={`h-4 w-4 mr-2 ${catchUpLoading ? 'animate-spin' : ''}`} />
-              {catchUpLoading ? '执行中...' : '手动触发补执行'}
-            </Button>
           </div>
         </div>
       )}

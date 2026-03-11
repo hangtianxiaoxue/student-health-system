@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { login } from '@/lib/session';
 import { userManager } from '@/storage/database';
 import { verifyPassword } from '@/lib/auth';
+import { autoFillTodayRecords } from '@/lib/auto-fill';
 
 const SESSION_COOKIE_NAME = 'session';
 const SESSION_MAX_AGE = 60 * 60 * 24; // 24小时
@@ -107,6 +108,16 @@ export async function POST(request: NextRequest) {
       }
       
       var user = dbUser;
+    }
+    
+    // 自动填充今天的检测记录（在登录成功后自动触发）
+    try {
+      console.log('[Login API] 开始自动填充今天的检测记录...');
+      const autoFillResult = await autoFillTodayRecords();
+      console.log('[Login API] 自动填充完成:', autoFillResult);
+    } catch (autoFillError) {
+      console.error('[Login API] 自动填充失败，但不影响登录:', autoFillError);
+      // 自动填充失败不影响登录流程
     }
     
     // 创建 session 用户对象
