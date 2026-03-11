@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { studentManager, healthRecordManager, classManager } from '@/storage/database';
 import { getSession, canAccessAllData, canAccessClass } from '@/lib/session';
+import { getStartOfDay, getEndOfDay } from '@/lib/date-utils';
 
 export async function POST(request: NextRequest) {
   try {
@@ -56,17 +57,13 @@ export async function POST(request: NextRequest) {
       const dateRange: { start: Date; end: Date } = {} as any;
       
       if (startDate) {
-        // 将开始日期设置为当天的 00:00:00
-        const start = new Date(startDate);
-        start.setHours(0, 0, 0, 0);
-        dateRange.start = start;
+        // 使用 UTC 方法设置开始日期为当天 00:00:00，避免时区影响
+        dateRange.start = getStartOfDay(new Date(startDate));
       }
       
       if (endDate) {
-        // 将结束日期设置为当天的 23:59:59.999
-        const end = new Date(endDate);
-        end.setHours(23, 59, 59, 999);
-        dateRange.end = end;
+        // 使用 UTC 方法设置结束日期为当天 23:59:59.999，避免时区影响
+        dateRange.end = getEndOfDay(new Date(endDate));
       }
       
       if (startDate || endDate) {

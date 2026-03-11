@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { healthRecordManager, classManager, studentManager } from '@/storage/database';
 import { getSession, canAccessAllData, canAccessClass } from '@/lib/session';
-import { format } from 'date-fns';
+import { getStartOfDay, getEndOfDay } from '@/lib/date-utils';
 
 export async function GET(request: NextRequest) {
   try {
@@ -35,10 +35,10 @@ export async function GET(request: NextRequest) {
         },
       };
       
-      // 设置开始日期为当天 00:00:00
-      recordConditions.filters.dateRange.start.setHours(0, 0, 0, 0);
-      // 设置结束日期为当天 23:59:59.999
-      recordConditions.filters.dateRange.end.setHours(23, 59, 59, 999);
+      // 使用 UTC 方法设置开始日期为当天 00:00:00
+      recordConditions.filters.dateRange.start = getStartOfDay(recordConditions.filters.dateRange.start);
+      // 使用 UTC 方法设置结束日期为当天 23:59:59.999
+      recordConditions.filters.dateRange.end = getEndOfDay(recordConditions.filters.dateRange.end);
       
       records = await healthRecordManager.getHealthRecords(recordConditions);
     }
@@ -145,12 +145,9 @@ export async function POST(request: NextRequest) {
     }
 
     // 检查是否已存在相同date、studentId和checkType的记录
-    // 使用与查询页面相同的日期范围查询方式，确保一致性
-    const dateRangeStart = new Date(date);
-    dateRangeStart.setHours(0, 0, 0, 0);
-    
-    const dateRangeEnd = new Date(date);
-    dateRangeEnd.setHours(23, 59, 59, 999);
+    // 使用 UTC 方法设置日期范围，确保一致性
+    const dateRangeStart = getStartOfDay(new Date(date));
+    const dateRangeEnd = getEndOfDay(new Date(date));
 
     const existingRecords = await healthRecordManager.getHealthRecords({
       filters: {
