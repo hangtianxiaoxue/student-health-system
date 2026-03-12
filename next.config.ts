@@ -15,6 +15,9 @@ const nextConfig: NextConfig = {
       },
     ],
   },
+  // 空的 Turbopack 配置，避免构建错误
+  turbopack: {},
+  
   // 配置 webpack，排除问题模块
   webpack: (config, { isServer }) => {
     if (!isServer) {
