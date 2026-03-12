@@ -64,7 +64,7 @@ export default function HealthRecordsPage() {
     if (classes.length > 0) {
       loadStudentsAndRecords();
     }
-  }, [selectedDate, selectedClass, searchName, classes]);
+  }, [selectedDate, selectedClass, classes]);
 
   const loadClasses = async () => {
     try {
